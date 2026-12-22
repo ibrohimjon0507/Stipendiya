@@ -47,7 +47,7 @@ function render(){
  if(!show(tab))tab='home'
  const me=data.me
  history.replaceState({},'',root()?'/super-admin':'/admin')
- main.innerHTML=`<div class="shell"><aside class="side">${brand}<small>${role(me.role).toUpperCase()}</small>${Object.keys(title).filter(show).map(k=>`<button class="${tab===k?'active':''}" data-cmd="tab:${k}">${icon(k)}${title[k]}</button>`).join('')}<button class="end" data-cmd="logout">${icon('logout')}Chiqish</button></aside><div class="content"><div class="bar top"><button class="phone" aria-label="Menyu" data-cmd="menu">${icon('menu')}</button><b>Sinov mavsumi · 2027/28</b><div class="row">${tag(role(me.role))}<button data-cmd="tab:profile">${esc(me.login)}</button>${B('Yangilash','refresh')}</div></div><div class="inside"><h2>${title[tab]}</h2><p>Toshkent vaqti · ${date(Date.now())}</p><div id="view"></div></div></div></div>`
+ main.innerHTML=`<div class="shell"><aside class="side">${brand}<small>${role(me.role).toUpperCase()}</small>${Object.keys(title).filter(show).map(k=>`<button class="${tab===k?'active':''}" data-cmd="tab:${k}">${icon(k)}${title[k]}</button>`).join('')}<button class="end" data-cmd="logout">${icon('logout')}Chiqish</button></aside><div class="content"><div class="bar top"><button class="phone" aria-label="Menyu" data-cmd="menu">${icon('menu')}</button><b>Sinov mavsumi · 2027/28</b><div class="row">${tag(role(me.role))}<button data-cmd="tab:profile">${esc(me.login)}</button>${B('Yangilash','refresh')}</div></div><div class="inside"><h2>${title[tab]}</h2><p>Toshkent vaqti · ${date(Date.now())}</p><div id="incoming" role="status"></div><div id="view"></div></div></div></div>`
  const {stats:s,config:c,apps,tickets,posts,users}=data
  let html=''
  if(['home','reports'].includes(tab)){
@@ -56,7 +56,7 @@ function render(){
  if(show('applications'))html+=box('<div class="bar"><h3>Oxirgi arizalar</h3>'+B('Barchasi','tab:applications')+'</div>'+rows(apps.slice(0,5)))
  if(tab==='reports'&&show('applications'))html+=box('<h3>Hududlar bo‘yicha</h3>'+table(['Hudud','BA','MA'],region.map((r,i)=>[r,...['BA','MA'].map(t=>apps.filter(a=>a.region===i&&a.track===t).length)])))
  }
- if(tab==='applications')html=box('<div class="bar"><h3>Arizalar ro‘yxati</h3>'+(show('reports')?B('CSV yuklash','export'):'')+'</div><div class="fields">'+field('query','Kod yoki hudud','','type=search')+select('track','Yo‘nalish',['BA','MA'])+select('status','Holat',['Tekshiruvda','Tasdiqlandi','Tuzatish kerak','Rad etildi'])+'</div><div id="results"></div>')
+ if(tab==='applications')html=box('<div class="bar"><h3>Arizalar ro‘yxati</h3>'+(show('reports')?B('CSV yuklash','export'):'')+'</div><div class="fields">'+field('query','Raqam, kod yoki hudud','','type=search')+select('track','Yo‘nalish',['BA','MA'])+select('status','Holat',['Tekshiruvda','Tasdiqlandi','Tuzatish kerak','Rad etildi'])+'</div><div id="results"></div>')
  if(tab==='messages')html=box(table(['Mavzu','Yuborilgan','Holati','Amal'],tickets.map(x=>[esc(x.type),date(x.time),tag(x.reply?'Yopilgan':'Ochiq'),B(x.reply?'Ko‘rish':'Javob yozish','reply:'+x.id)])))
  if(tab==='news')html=box('<div class="bar"><h3>Tahririyat</h3>'+B('Yangi e’lon','post','')+'</div><p>Qoralamani muallifdan boshqa Super Admin tasdiqlaydi.</p>'+table(['Sarlavha','Sana','Holat','Amal'],posts.map(p=>[esc(p.title),date(p.time),tag(p.live?'Chop etilgan':'Qoralama'),B('Ochish','post:'+p.id)])))
  if(tab==='users')html=box('<div class="bar"><h3>Xodimlar va ruxsatlar</h3>'+B('Xodim qo‘shish','invite','')+'</div>'+table(['Login','Rol','Holat','Oxirgi kirish','Amal'],users.map(u=>[esc(u.login),role(u.role),tag(!u.active?'Bloklangan':u.ready?'Faol':'Taklif tayyor'),date(u.last),u.id===me.id?'Siz':B('Boshqarish','access:'+u.id)])))
@@ -68,11 +68,11 @@ function render(){
  if($('#results')){filter();$('#view').oninput=filter}
 }
 function select(k,t,values){return `<label>${t}<select name="${k}"><option value="">Barchasi</option>${values.map(x=>'<option>'+x+'</option>').join('')}</select></label>`}
-function rows(xs){return table(['Ariza kodi','Hudud','Sana','Holat','Amal'],xs.map(a=>[esc(a.code),region[a.region],date(a.time),tag(a.status),B('Ochish','review:'+a.id)]))}
+function rows(xs){return table(['Ariza kodi','Hudud','Sana','Holat','Amal'],xs.map(a=>[`<b class="ticketNo">${esc(a.number)}</b><br><small>${esc(a.code)}</small>`,region[a.region],date(a.time),tag(a.status),B('Ochish','review:'+a.id)]))}
 function filter(){
  const v=k=>$('[name='+k+']')?.value.toLowerCase()||'',q=v('query')
  if(tab==='audit')return $('#results').innerHTML=table(['Vaqt','Xodim','Amal','Obyekt'],data.audit.filter(x=>JSON.stringify(x).toLowerCase().includes(q)).map(x=>[date(x.time),esc(x.who),esc(x.action),esc(x.target)]))
- filtered=data.apps.filter(a=>(a.code+region[a.region]).toLowerCase().includes(q)&&(!v('track')||v('track')===a.track.toLowerCase())&&(!v('status')||v('status')===a.status.toLowerCase()))
+ filtered=data.apps.filter(a=>(a.code+' '+a.number+' '+a.number.replace('-','')+' '+region[a.region]).toLowerCase().includes(q)&&(!v('track')||v('track')===a.track.toLowerCase())&&(!v('status')||v('status')===a.status.toLowerCase()))
  $('#results').innerHTML=rows(filtered)
 }
 function csv(arr){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+arr.map(row=>row.join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='Stipendiya.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -85,13 +85,14 @@ document.addEventListener('click',async e=>{
  if(k==='menu')return $('.side').classList.toggle('visible')
  if(k==='tab'){tab=id;render();scrollTo(0,0);return}
  if(k==='refresh')return refresh()
+ if(k==='latest'){tab='applications';return refresh()}
  if(k==='login'||k==='register')return auth(k==='register')
  if(k==='logout'){try{await request('logout');location.replace('/admin')}catch(e){toast(e.message)}return}
  if(k==='stats')return csv([['Jami','BA','MA','Tasdiqlangan','Kutilmoqda'],[data.stats.apps,data.stats.ba,data.stats.apps-data.stats.ba,data.stats.approved,data.stats.waiting]])
- if(k==='export')return csv([['Kod','Hudud','Kurs','Holat','Sana'],...filtered.map(a=>[a.code,region[a.region],a.course,a.status,date(a.time)])])
+ if(k==='export')return csv([['Raqam','Kod','Hudud','Kurs','Holat','Sana'],...filtered.map(a=>[a.number,a.code,region[a.region],a.course,a.status,date(a.time)])])
  if(k==='review'){
  const a=get('apps')
- modal(esc(a.code),`<p>${a.track} · ${a.course}-kurs · ${region[a.region]}</p><p>Versiya ${a.version} · ${date(a.time)}</p><p>Sinov yozuvi. Shaxsiy hujjatlar uzatilmagan.</p>${a.history.map(h=>'<p>'+date(h.time)+' · '+esc(h.status)+' '+esc(h.reason)+'</p>').join('')}${a.status==='Tekshiruvda'?form('moderate','<label>Qaror<select name="status"><option>Tasdiqlandi</option><option>Tuzatish kerak</option><option>Rad etildi</option></select></label>'+area('reason','Izoh · qaytarish yoki rad etishda majburiy','','maxlength=500'),'Qarorni tasdiqlash',id):''}`)
+ modal('Ariza № '+esc(a.number),`<p>${esc(a.code)}</p><p>${a.track} · ${a.course}-kurs · ${region[a.region]}</p><p>Versiya ${a.version} · ${date(a.time)}</p><p>Sinov yozuvi. Shaxsiy hujjatlar uzatilmagan.</p>${a.history.map(h=>'<p>'+date(h.time)+' · '+esc(h.status)+' '+esc(h.reason)+'</p>').join('')}${a.status==='Tekshiruvda'?form('moderate','<label>Qaror<select name="status"><option>Tasdiqlandi</option><option>Tuzatish kerak</option><option>Rad etildi</option></select></label>'+area('reason','Izoh · qaytarish yoki rad etishda majburiy','','maxlength=500'),'Qarorni tasdiqlash',id):''}`)
  }
  if(k==='reply'){const t=get('tickets');modal(esc(t.type),'<p>'+date(t.time)+'</p>'+(t.reply?'<p>'+esc(t.reply)+'</p>':form('reply',area('reply','Talabgor kabinetiga javob'),'Javobni saqlash',id)))}
  if(k==='post'){
@@ -127,3 +128,15 @@ document.addEventListener('submit',async e=>{
  finally{e.submitter.disabled=false}
 })
 refresh()
+
+async function checkIncoming(){
+ if(document.hidden||!data.me||!show('applications')||!$('#incoming'))return
+ try{
+ const r=await fetch('/api/control?action=counts',{cache:'no-store'})
+ if(!r.ok)return
+ const count=(await r.json()).total-data.stats.apps
+ if(count>0&&$('#incoming'))$('#incoming').innerHTML='<div class="info bar"><b>'+count+' ta yangi ariza keldi</b>'+B('Ko‘rish','latest')+'</div>'
+ }catch{}
+}
+setInterval(checkIncoming,30000)
+document.addEventListener('visibilitychange',checkIncoming)

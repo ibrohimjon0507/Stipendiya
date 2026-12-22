@@ -18,6 +18,20 @@ export function initial(){return {users:[],sessions:[],apps:[],tickets:[],posts:
 const pw=(p,s)=>scryptSync(val(p,128,12),s,64).toString('hex')
 const rights=['applications','messages','news','reports']
 function loginName(s){check(/^[a-z][a-z0-9_.-]{2,31}$/.test(val(s,32)),'Login formati xato',422);return s}
+// Oldest first so existing records keep their numbers on the first read.
+function assignNumbers(apps){
+ const used=new Set(apps.map(a=>a.number).filter(Boolean))
+ for(const a of [...apps].reverse()){
+  if(a.number)continue
+  let n=hash(a.id).readUInt32BE(0)%900000
+  do{
+   const digits=String(100000+n)
+   a.number=digits.slice(0,3)+'-'+digits.slice(3)
+   n=(n+1)%900000
+  }while(used.has(a.number))
+  used.add(a.number)
+ }
+}
 export function run(db,d,token='',ip='',now=Date.now()){
  const action=d.action,session=db.sessions.find(s=>s.token===hash(token).toString('hex')&&s.end>now)
  let me=db.users.find(u=>u.id===session?.user&&u.active)
@@ -31,7 +45,13 @@ export function run(db,d,token='',ip='',now=Date.now()){
  apps:can('applications')?db.apps.map(omit):[],tickets:can('messages')?db.tickets.map(omit):[],posts:can('news')?db.posts:[],
  stats:{apps:db.apps.length,ba:db.apps.filter(a=>a.track==='BA').length,waiting:db.apps.filter(a=>a.status==='Tekshiruvda').length,approved:db.apps.filter(a=>a.status==='Tasdiqlandi').length,tickets:db.tickets.filter(t=>!t.reply).length},
  ...(root()?{users:db.users.map(safe),audit:db.audit,sessions:db.sessions.filter(s=>s.end>now).map(({token,...s})=>({...s,current:s.id===session?.id}))}:{})})
- if(action==='public')return {body:{...db.config,posts:db.posts.filter(x=>x.live).map(({id,time,title,body})=>({id,time,title,body}))}}
+ if(action==='counts'||action==='public'){
+ const BA=db.apps.filter(a=>a.track==='BA').length
+ const counts={BA,MA:db.apps.length-BA,total:db.apps.length}
+ if(action==='counts')return {body:counts}
+ return {body:{...db.config,counts,posts:db.posts.filter(x=>x.live).map(({id,time,title,body})=>({id,time,title,body}))}}
+ }
+ assignNumbers(db.apps)
  if(action==='status')return {body:me?view():{setup:!db.users.length}}
  const owner=()=>{check(/^[a-f0-9]{64}$/.test(val(d.owner,64)));return hash(d.owner).toString('hex')}
  if(action==='mine'){const o=owner();return {body:{app:db.apps.find(a=>a.owner===o),tickets:db.tickets.filter(t=>t.owner===o)}}}
@@ -45,10 +65,10 @@ export function run(db,d,token='',ip='',now=Date.now()){
  check(db.config.accept&&(!db.config.deadline||Date.parse(db.config.deadline)>now),'Sinov qabuli yopilgan',409)
  const o=owner(),track=one(d.track,['BA','MA']),course=one(d.course,track==='BA'?['1','2','3']:['1']),region=one(d.region,Array.from({length:14},(_,i)=>i))
  let a=db.apps.find(x=>x.owner===o)
- if(!a){check(db.apps.length<2000,'Sinov limiti',409);a={id:id(),code:track+'-27-'+randomBytes(5).toString('hex').toUpperCase(),owner:o,track,version:0,history:[]};db.apps.unshift(a)}
+ if(!a){check(db.apps.length<2000,'Sinov limiti',409);a={id:id(),code:track+'-27-'+randomBytes(5).toString('hex').toUpperCase(),owner:o,track,version:0,history:[]};db.apps.unshift(a);assignNumbers(db.apps)}
  check(a.track===track&&a.version===d.version&&(!a.status||['Tuzatish kerak','Tekshiruvda'].includes(a.status)),'Kabinetni yangilang',409)
  Object.assign(a,{course,region,status:'Tekshiruvda',reason:'',time:now,version:a.version+1})
- a.history.push({time:now,status:a.status,course,region});log('Ariza yuborildi',a.code);db.rev++;return save({code:a.code,version:a.version})
+ a.history.push({time:now,status:a.status,course,region});log('Ariza yuborildi',a.code);db.rev++;return save({code:a.code,number:a.number,version:a.version})
  }
  if(action==='support'){
  const o=owner();check(db.tickets.length<2000)
@@ -139,7 +159,7 @@ export default async function handler(req,res){
  check(process.env.PORTAL_SECRET&&process.env.BLOB_READ_WRITE_TOKEN,'Xizmat sozlanmagan',503)
  const getMethod=req.method==='GET'
  check(getMethod||req.method==='POST'&&req.headers['x-control']==='1'&&req.headers['sec-fetch-site']==='same-origin')
- const d=getMethod?{action:one(req.query.action||'public',['public','status'])}:req.body
+ const d=getMethod?{action:one(req.query.action||'public',['public','status','counts'])}:req.body
  check(d&&JSON.stringify(d).length<14000,'So‘rov juda katta',413)
  const {get,put}=await import('@vercel/blob')
  const b=await get(file,{access:'private',useCache:false})

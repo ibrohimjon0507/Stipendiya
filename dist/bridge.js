@@ -1,4 +1,3 @@
-const cloud=!window.LOCAL_SERVER&&!['localhost','127.0.0.1',''].includes(location.hostname)
 function ownerKey(){
  let value=localStorage.getItem('stip27.owner')
  if(!value){value=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');localStorage.setItem('stip27.owner',value)}
@@ -22,3 +21,27 @@ function footerView(){
  }).catch(()=>{})
 }
 footerView()
+
+async function updateCounts(){
+ if(document.hidden||!document.querySelector('[data-count]'))return
+ try{
+ const r=await fetch('/api/control?action=counts',{cache:'no-store'})
+ if(!r.ok)throw Error()
+ const counts=await r.json()
+ document.querySelectorAll('[data-count]').forEach(el=>{el.textContent=counts[el.dataset.count].toLocaleString('ru-RU');el.removeAttribute('title')})
+ }catch{
+ document.querySelectorAll('[data-count]').forEach(el=>{el.textContent='—';el.title='Hisobni yangilab bo‘lmadi'})
+ }
+}
+if(cloud){setInterval(updateCounts,30000);document.addEventListener('visibilitychange',updateCounts)}
+function numberCard(receipt){
+ if(!state.code||!state.number)return ''
+ return `<section class="numberCard"><div class="bar"><span>2027 / 2028 · Sinov arizasi</span><img src="/logo.svg" alt=""></div>
+ <div class="nLabel">Talabgor raqami</div>
+ <div class="row"><strong>${esc(state.number)}</strong>${receipt?'':'<button type="button" onclick="copyNumber()" aria-label="Raqamni nusxalash"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg> Nusxalash</button>'}</div>
+ <div class="bar nMeta"><b>${esc(state.data.track)}</b><span>${esc(state.status)}</span></div></section>`
+}
+async function copyNumber(){
+ try{await navigator.clipboard.writeText(state.number);toast('Talabgor raqami nusxalandi')}
+ catch{toast('Raqamni belgilab, nusxa oling.')}
+}

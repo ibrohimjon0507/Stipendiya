@@ -48,3 +48,19 @@ assert.throws(()=>call('revoke',{id:db.sessions[0].id},admin))
 assert(!JSON.stringify(call('status',{},root)).includes(password))
 assert(!login('admin',password).cookie)
 console.log('Control integration passed')
+
+const firstNumber=call('mine',{owner}).body.app.number
+assert.match(firstNumber,/^[1-9]\d\d-\d{3}$/)
+assert.deepEqual(call('counts').body,{BA:1,MA:0,total:1})
+const ma={owner:randomBytes(32).toString('hex'),track:'MA',course:'1',region:5,version:0}
+const secondNumber=call('apply',ma).body.number
+assert.notEqual(firstNumber,secondNumber)
+assert.equal(call('apply',{...ma,version:1}).body.number,secondNumber)
+assert.deepEqual(call('counts').body,{BA:1,MA:1,total:2})
+assert(!JSON.stringify(call('public').body).includes(firstNumber))
+const legacy=initial()
+legacy.apps=Array.from({length:2000},(_,i)=>({id:'legacy-'+i,track:'BA'}))
+run(legacy,{action:'status'})
+assert.equal(new Set(legacy.apps.map(x=>x.number)).size,2000)
+assert(legacy.apps.every(x=>/^[1-9]\d\d-\d{3}$/.test(x.number)))
+console.log('Application numbers and counts passed')
