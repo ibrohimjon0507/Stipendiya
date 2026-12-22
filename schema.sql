@@ -1,0 +1,18 @@
+PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid TEXT,role TEXT,expires INTEGER);
+CREATE TABLE IF NOT EXISTS staff(login TEXT PRIMARY KEY,role TEXT NOT NULL,password BLOB,seed BLOB,last INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS otp(phone TEXT PRIMARY KEY,digest TEXT,created INTEGER,tries INTEGER);
+CREATE TABLE IF NOT EXISTS limits(ip TEXT,ts INTEGER);
+CREATE TABLE IF NOT EXISTS applications(uid TEXT PRIMARY KEY,code TEXT UNIQUE,status TEXT,version INTEGER NOT NULL DEFAULT 0,draft BLOB,reason BLOB);
+CREATE TABLE IF NOT EXISTS versions(uid TEXT REFERENCES applications(uid),v INTEGER,created TEXT,body BLOB,nonce TEXT UNIQUE,PRIMARY KEY(uid,v));
+CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,uid TEXT,kind TEXT,body BLOB);
+CREATE TABLE IF NOT EXISTS attempts(uid TEXT REFERENCES applications(uid),kind TEXT,expires INTEGER,v INTEGER,body BLOB,done INTEGER,points INTEGER,PRIMARY KEY(uid,kind));
+CREATE TABLE IF NOT EXISTS assignments(code TEXT REFERENCES applications(code),expert TEXT REFERENCES staff(login),PRIMARY KEY(code,expert));
+CREATE TABLE IF NOT EXISTS marks(code TEXT,expert TEXT,total REAL,body BLOB,PRIMARY KEY(code,expert),FOREIGN KEY(code,expert) REFERENCES assignments(code,expert));
+CREATE TABLE IF NOT EXISTS publications(code TEXT PRIMARY KEY REFERENCES applications(code),score REAL,created TEXT,author TEXT,confirmed TEXT);
+CREATE TABLE IF NOT EXISTS appeals(uid TEXT PRIMARY KEY REFERENCES applications(uid),created INTEGER,body BLOB);
+CREATE TABLE IF NOT EXISTS messages(body BLOB);
+CREATE TABLE IF NOT EXISTS news(title TEXT,body TEXT,created TEXT);
+CREATE TABLE IF NOT EXISTS audit(ts INTEGER,actor TEXT,action TEXT,object TEXT);
+CREATE TRIGGER IF NOT EXISTS lockaudit BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT,'immutable'); END;
+CREATE TRIGGER IF NOT EXISTS keepaudit BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'immutable'); END;
