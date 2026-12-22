@@ -1,0 +1,35 @@
+import {initial,run,otp} from './dist/api/control.js'
+import assert from 'node:assert/strict'
+import {randomBytes} from 'node:crypto'
+const db=initial(),time=Date.now(),seed='ABCDEFGHIJKLMNOPQRSTUVWX234567AB',password=randomBytes(24).toString('hex')
+process.env.STIPENDIYA_SETUP=randomBytes(22).toString('hex')
+function call(action,d={},t=''){return run(db,{action,rev:db.rev,...d},t,'local',time)}
+const register=(login,invite)=>call('register',{login,invite,seed,password,otp:otp(seed,Math.floor(time/30000))}).cookie
+assert(!call('status').body.me)
+assert.throws(()=>call('settings'))
+const root=register('chief',process.env.STIPENDIYA_SETUP)
+assert(root)
+const invitation=call('invite',{login:'admin',role:'admin',rights:['applications','messages','news']},root).body.invite
+const admin=register('admin',invitation)
+assert(admin)
+assert(!call('status',{},admin).body.users)
+assert.throws(()=>call('invite',{},admin))
+assert.throws(()=>call('settings',{},admin))
+const owner=randomBytes(32).toString('hex')
+call('apply',{track:'BA',course:'3',region:2,version:0,owner})
+assert.throws(()=>call('apply',{track:'MA',course:'2',region:2,version:0,owner}))
+call('moderate',{id:db.apps[0].id,reason:'',status:'Tasdiqlandi'},admin)
+assert.equal(call('mine',{owner}).body.app.status,'Tasdiqlandi')
+call('support',{owner,type:'Ariza'})
+call('reply',{id:db.tickets[0].id,reply:'Namuna'},admin)
+assert.equal(call('mine',{owner}).body.tickets[0].reply,'Namuna')
+call('post',{title:'Namuna',body:'Sinov e’loni'},admin)
+assert.equal(call('public').body.posts.length,0)
+assert.throws(()=>call('publish',{id:db.posts[0].id},admin))
+call('publish',{id:db.posts[0].id},root)
+assert.equal(call('public').body.posts.length,1)
+call('toggle',{id:db.users[1].id},root)
+assert(!call('status',{},admin).body.me)
+assert.throws(()=>call('revoke',{id:db.sessions[0].id},admin))
+assert(!JSON.stringify(call('status',{},root)).includes(seed))
+console.log('Control integration passed')

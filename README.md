@@ -35,3 +35,11 @@ test_portal.py da 4 guruh o‘tdi. TestClient yordamida OTP, qayta yuborish, yop
 - Bitta sinov mavsumi. Hududiy punktlar va davomat, bayram kalendari, to‘liq rollar, anonimlashtirish nazorati, yuklanmalarni skanerlash, ekspertlarni boshqarish, real mavzular va 8/4/5/8 banki, kalitni qayta hisoblash, himoya/suhbat, uch tomonlama apellyatsiya, final, diplom, shartnoma va bank reyestrini yakunlash kerak. rules.py dagi reyting va oylik reja funksiyalari alohida hisob-kitob bo‘lib, real to‘lov qilmaydi.
 - Taymer tugashi serverga keyingi so‘rovda tekshiriladi. Doimiy fon vazifalari yo‘q. Brauzer rejimida vaqt va ball klientda. Xavfsizlik auditi, 3000 sessiyada yuklama, WCAG auditi, tiklash mashqi, CI/CD, mahalliy ishlab chiqarish infratuzilmasi, Figma, video va buyurtmachi UAT hali bajarilmagan.
 
+
+## Vercel boshqaruv paneli
+Vercel loyiha ildizi dist. /super-admin sahifasida birinchi hisobni STIPENDIYA_SETUP qiymati bilan faollashtiring. Login kichik lotin harfidan boshlanadi, parol kamida 12 belgi. Ilovaga TOTP kalitini qo‘shib, bir martalik kodni kiriting. Birinchi hisob yaratilgach STIPENDIYA_SETUP qayta ishlamaydi. Xodimlar bo‘limida Admin taklifini yarating. Taklif kodi 24 soat amal qiladi. Xodim /admin#invite orqali o‘z TOTP kaliti va parolini belgilaydi. Xodimga ruxsatlarni tor doirada bering.
+
+Production uchun alohida, yuqori entropiyali PORTAL_SECRET, STIPENDIYA_SETUP va private Blob uchun BLOB_READ_WRITE_TOKEN kerak. Kalitni almashtirishdan avval saqlangan yozuvlarni migratsiya qiling. Barcha so‘rovlar /api/control orqali o‘tadi. Mahalliy Python server va Vercel boshqaruv muhiti alohida ishlaydi. Test buyrug‘i — node control-test.mjs.
+
+Sinov tizimi. Vercel Blob (Frankfurt) da shifrlangan yagona obyekt, versiyali yozish, so‘nggi 1500 amal. Real ma’lumot kiritmang. Arizadan faqat yo‘nalish kodi, kurs, hudud, tasodifiy identifikator va xizmat ma’lumotlari olinadi. Murojaatdan faqat mavzu yuboriladi. PDF, shaxsiy ma’lumotlar, imtihonlar va to‘lovlar cloud panelga uzatilmaydi. Ommaviy qabuldan oldin mahalliy infratuzilma, tranzaksion baza, mustaqil audit, saqlash siyosati va xavfsizlik sinovlari zarur.
+
