@@ -30,3 +30,24 @@ footer .wrap{position:relative}.footgrid{display:grid;grid-template-columns:1.5f
 }
 @media(min-width:761px) and (max-width:890px){.hero .wrap{padding:32px 0}.hero p{font-size:16px}.hero .actions{margin:20px 0 14px}.hero .actions .btn{padding:11px 9px;gap:6px}.hero .status{font-size:13px}}
 @media(min-width:1900px){.hero .photo{left:calc(50% - 140px);background-position:center 34%}}
+
+header .party-brand{
+  flex:none;
+  gap:8px;
+  color:#94653f;
+  font:700 11.5px/13.5px Arial,sans-serif;
+  letter-spacing:.1px;
+}
+header .party-brand::before{
+  content:"";
+  width:1px;
+  height:34px;
+  margin-right:6px;
+  background:#d9dce5;
+}
+header .party-brand img{width:46px;height:46px;display:block}
+@media(max-width:760px){
+  header .party-brand{gap:7px;font-size:11px;line-height:13px}
+  header .party-brand::before{height:32px;margin-right:4px}
+  header .party-brand img{width:43px;height:43px}
+}

@@ -12,7 +12,7 @@ cup:'M7 3h10v7a5 5 0 0 1-10 0zM7 5H2q0 7 5 7M17 5h5q0 7-5 7M12 15v6M7 21h10',sea
 const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[k]}"/></svg>`
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 const btn=(url,title,i='',c='')=>`<a class="btn ${c}" href="#/${url}">${i?icon(i):''}${title}</a>`
-const logo=`<a class="logo" href="#/"><img alt="" src="/logo.svg">Yangi Özbekiston<br>partiyasi</a>`
+const logo=`<a class="logo party-brand" href="#/" aria-label="Yangi Özbekiston partiyasi"><img alt="" width="46" height="46" src="/logo.svg"><span>YANGI<br>ÖZBEKISTON<br>PARTIYASI</span></a>`
 const pages={'':'Boş sahifa',about:'Stipendiya haqida',competition:'Tanlov',results:'Natijalar',news:'Yangiliklar',faq:'Savollar',contact:'Aloqa',regulation:'Nizom',privacy:'Maxfiylik',login:'Şaxsiy kabinet',apply:'Ariza topşiriş',cabinet:'Mening arizam',staff:'Boşqaruv',exam:'Hududiy sinov',expert:'Ekspert kabineti',receipt:'Tasdiqnoma'}
 const links=xs=>xs.map(k=>`<a href="#/${k}">${pages[k]}</a>`).join('')
 $('header').innerHTML=`<div class="wrap bar">${logo}<nav>${links(Object.keys(pages).slice(0,7))}</nav><div class="row"><a aria-label="Şaxsiy kabinet" class="btn" href="#/login">${icon('user')}Şaxsiy kabinet</a><button aria-label="Menyu" class="burger" onclick="$('nav').classList.toggle('open')">${icon('menu')}</button></div></div>`
