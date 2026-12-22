@@ -1,16 +1,30 @@
-import {initial,run,otp} from './dist/api/control.js'
+import {initial,run} from './dist/api/control.js'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
-const db=initial(),time=Date.now(),seed='ABCDEFGHIJKLMNOPQRSTUVWX234567AB',password=randomBytes(24).toString('hex')
+const db=initial(),time=Date.now(),password=randomBytes(24).toString('hex')
 process.env.STIPENDIYA_SETUP=randomBytes(22).toString('hex')
 function call(action,d={},t=''){return run(db,{action,rev:db.rev,...d},t,'local',time)}
-const register=(login,invite)=>call('register',{login,invite,seed,password,otp:otp(seed,Math.floor(time/30000))}).cookie
+const register=(login,invite)=>call('register',{login,invite,password}).cookie
 assert(!call('status').body.me)
 assert.throws(()=>call('settings'))
-const root=register('chief',process.env.STIPENDIYA_SETUP)
+const login=(login,password)=>call('login',{login,password})
+const temp=process.env.STIPENDIYA_SETUP
+assert.equal(login('superadmin',temp).body.change,true)
+assert(!login('other',temp).cookie)
+assert.throws(()=>call('register',{login:'superadmin',invite:temp,password:temp}))
+const first=register('superadmin',temp)
+assert(first)
+assert.equal(login('superadmin',temp).status,401)
+call('logout',{},first)
+const root=login('superadmin',password).cookie
 assert(root)
 const invitation=call('invite',{login:'admin',role:'admin',rights:['applications','messages','news']},root).body.invite
-const admin=register('admin',invitation)
+assert(login('admin',invitation).body.change)
+const init=register('admin',invitation)
+assert(init)
+assert.equal(login('admin',invitation).status,401)
+const admin=login('admin',password).cookie
+assert(!call('status',{},init).body.me)
 assert(admin)
 assert(!call('status',{},admin).body.users)
 assert.throws(()=>call('invite',{},admin))
@@ -31,5 +45,6 @@ assert.equal(call('public').body.posts.length,1)
 call('toggle',{id:db.users[1].id},root)
 assert(!call('status',{},admin).body.me)
 assert.throws(()=>call('revoke',{id:db.sessions[0].id},admin))
-assert(!JSON.stringify(call('status',{},root)).includes(seed))
+assert(!JSON.stringify(call('status',{},root)).includes(password))
+assert(!login('admin',password).cookie)
 console.log('Control integration passed')

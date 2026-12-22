@@ -37,7 +37,7 @@ test_portal.py da 4 guruh o‘tdi. TestClient yordamida OTP, qayta yuborish, yop
 
 
 ## Vercel boshqaruv paneli
-Vercel loyiha ildizi dist. /super-admin sahifasida birinchi hisobni STIPENDIYA_SETUP qiymati bilan faollashtiring. Login kichik lotin harfidan boshlanadi, parol kamida 12 belgi. Ilovaga TOTP kalitini qo‘shib, bir martalik kodni kiriting. Birinchi hisob yaratilgach STIPENDIYA_SETUP qayta ishlamaydi. Xodimlar bo‘limida Admin taklifini yarating. Taklif kodi 24 soat amal qiladi. Xodim /admin#invite orqali o‘z TOTP kaliti va parolini belgilaydi. Xodimga ruxsatlarni tor doirada bering.
+Vercel loyiha ildizi dist. /super-admin sahifasida birinchi hisobni STIPENDIYA_SETUP qiymati bilan faollashtiring. Login kichik lotin harfidan boshlanadi, parol kamida 12 belgi. Birinchi login superadmin. STIPENDIYA_SETUP vaqtinchalik parol sifatida ishlaydi. Keyin shaxsiy parolni belgilang. Birinchi hisob yaratilgach STIPENDIYA_SETUP qayta ishlamaydi. Xodimlar bo‘limida Admin taklifini yarating. Taklif kodi 24 soat amal qiladi. Xodim /admin orqali login va taklif kodini kiritib, yangi parolni belgilaydi. Vercel sinov panellarida ikki bosqichli tasdiq o‘chirilgan. Rasmiy qabuldan oldin TZ bo‘yicha 2FA qayta yoqilishi kerak. Xodimga ruxsatlarni tor doirada bering.
 
 Production uchun alohida, yuqori entropiyali PORTAL_SECRET, STIPENDIYA_SETUP va private Blob uchun BLOB_READ_WRITE_TOKEN kerak. Kalitni almashtirishdan avval saqlangan yozuvlarni migratsiya qiling. Barcha so‘rovlar /api/control orqali o‘tadi. Mahalliy Python server va Vercel boshqaruv muhiti alohida ishlaydi. Test buyrug‘i — node control-test.mjs.
 

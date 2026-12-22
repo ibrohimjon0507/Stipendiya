@@ -1,4 +1,4 @@
-import {randomBytes,createHash,createHmac,timingSafeEqual,scryptSync,createCipheriv,createDecipheriv} from 'node:crypto'
+import {randomBytes,createHash,timingSafeEqual,scryptSync,createCipheriv,createDecipheriv} from 'node:crypto'
 const id=()=>randomBytes(20).toString('hex'), hash=s=>createHash('sha256').update(String(s)).digest(), eq=(a,b)=>timingSafeEqual(hash(a),hash(b))
 function check(ok,msg='Ruxsat yo‘q',code=403){if(!ok)throw Object.assign(Error(msg),{codeHTTP:code})}
 function val(x,n=100,min=1){check(typeof x==='string'&&x.trim().length>=min&&x.length<=n,'Maydonni tekshiring',422);return x.trim()}
@@ -15,24 +15,17 @@ function open(b){
  return JSON.parse(Buffer.concat([c.update(b.subarray(28)),c.final()]).toString())
 }
 export function initial(){return {users:[],sessions:[],apps:[],tickets:[],posts:[],audit:[],limits:[],config:{notice:'',email:'',accept:true,deadline:''},rev:0}}
-export function otp(seed,step){
- check(/^[A-Z2-7]{32}$/.test(seed),'Kalit xato',422)
- const bits=[...seed].map(x=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(x).toString(2).padStart(5,'0')).join('')
- const b=Buffer.alloc(8);b.writeBigUInt64BE(BigInt(step))
- const h=createHmac('sha1',Buffer.from(bits.match(/.{8}/g).map(x=>parseInt(x,2)))).update(b).digest()
- return String((h.readUInt32BE(h[19]&15)&0x7fffffff)%1000000).padStart(6,'0')
-}
 const pw=(p,s)=>scryptSync(val(p,128,12),s,64).toString('hex')
 const rights=['applications','messages','news','reports']
 function loginName(s){check(/^[a-z][a-z0-9_.-]{2,31}$/.test(val(s,32)),'Login formati xato',422);return s}
 export function run(db,d,token='',ip='',now=Date.now()){
- const action=d.action,step=Math.floor(now/30000),session=db.sessions.find(s=>s.token===hash(token).toString('hex')&&s.end>now)
+ const action=d.action,session=db.sessions.find(s=>s.token===hash(token).toString('hex')&&s.end>now)
  let me=db.users.find(u=>u.id===session?.user&&u.active)
  const root=()=>me?.role==='super',can=p=>root()||me.rights.includes(p)
  function log(action,target=''){db.audit.unshift({time:now,who:me?.login||'Sinov',action,target});db.audit.length=Math.min(db.audit.length,1500)}
  function find(list){const x=list.find(x=>x.id===d.id);check(x,'Yozuv topilmadi',404);return x}
  const save=(body={},cookie)=>({body,cookie,dirty:true})
- const safe=({id,login,role,active,rights,last,seed})=>({id,login,role,active,rights,last,ready:!!seed})
+ const safe=({id,login,role,active,rights,last,password})=>({id,login,role,active,rights,last,ready:!!password})
  const omit=({owner,...x})=>x
  const view=()=>({me:safe(me),rev:db.rev,config:db.config,
  apps:can('applications')?db.apps.map(omit):[],tickets:can('messages')?db.tickets.map(omit):[],posts:can('news')?db.posts:[],
@@ -64,22 +57,24 @@ export function run(db,d,token='',ip='',now=Date.now()){
  if(['login','register'].includes(action)){
  const login=loginName(d.login)
  let u=db.users.find(x=>x.login===login)
- const fail=()=>{log('Kirish rad etildi');return {...save({error:'Login, parol, taklif yoki tasdiqlash kodi xato'}),status:401}}
- if(action==='register'){
- const secret=val(d.invite,128,20)
- if(!db.users.length){
- if(!process.env.STIPENDIYA_SETUP||!eq(secret,process.env.STIPENDIYA_SETUP))return fail()
- u={id:id(),login,role:'super',rights,active:true}
- }else if(!u?.active||u.seed||!u.invite||u.until<now||!eq(hash(secret).toString('hex'),u.invite))return fail()
- const seed=val(d.seed,32,32)
- if(!eq(otp(seed,step),d.otp))return fail()
- u.salt=id();u.password=pw(d.password,u.salt);u.seed=seed;delete u.invite
- if(!db.users.length)db.users.push(u)
+ const bucket=hash('account:'+login).toString('hex')
+ check(db.limits.filter(x=>x.bucket===bucket).length<10,'10 daqiqadan keyin urinib ko‘ring',429)
+ const fail=()=>{db.limits.push({time:now,bucket});log('Kirish rad etildi');return {...save({error:'Login yoki parol xato. Vaqtinchalik parol muddati tugagan bo‘lishi mumkin.'}),status:401}}
+ const first=!db.users.length
+ if(first||!u?.password){
+ const secret=val(action==='login'?d.password:d.invite,128,12)
+ const valid=first ? login==='superadmin'&&!!process.env.STIPENDIYA_SETUP&&eq(process.env.STIPENDIYA_SETUP,secret)
+ : u?.active&&u.invite&&u.until>now&&eq(hash(secret).toString('hex'),u.invite)
+ if(!valid){pw(secret,'empty');return fail()}
+ if(action==='login')return {body:{change:true}}
+ check(!eq(secret,val(d.password,128,12)),'Vaqtinchalik paroldan boshqa parol tanlang',422)
+ if(first){u={id:id(),login,role:'super',rights,active:true};db.users.push(u)}
+ u.salt=id();u.password=pw(d.password,u.salt);delete u.invite;delete u.until
  }else{
- const candidate=pw(d.password,u?.salt||'empty')
- if(!u?.active||!u.seed||!eq(u.password,candidate)||u.step>=step||!eq(otp(u.seed,step),d.otp))return fail()
+ if(action!=='login'||!eq(u.password,pw(d.password,u.salt))||!u.active)return fail()
  }
- u.step=step;u.last=now;me=u
+ db.limits=db.limits.filter(x=>x.bucket!==bucket)
+ delete u.seed;delete u.step;u.last=now;me=u
  const t=id();db.sessions=db.sessions.filter(s=>s.user!==u.id)
  db.sessions.push({token:hash(t).toString('hex'),user:u.id,id:id(),end:now+14400000})
  log(action==='login'?'Kirish':'Hisob faollashdi',u.login)

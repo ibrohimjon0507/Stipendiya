@@ -13,7 +13,7 @@ const region='Toshkent shahri|Qoraqalpog‘iston Respublikasi|Andijon|Buxoro|Far
 const box=x=>'<section class="box">'+x+'</section>'
 const tag=x=>`<span class="tag ${['Faol','Tasdiqlandi','Chop etilgan','Yopilgan'].includes(x)?'good':['Rad etildi','Bloklangan'].includes(x)?'bad':''}">${esc(x)}</span>`
 const table=(heads,rows)=>rows.length?`<div class="list"><table><thead><tr>${heads.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map((x,i)=>`<td data-key="${heads[i]}"><span>${x}</span></td>`).join('')+'</tr>').join('')}</tbody></table></div>`:'<div class="empty">Hozircha yozuvlar yo‘q</div>'
-let data={},tab='home',tm,seed,filtered=[]
+let data={},tab='home',tm,activation,filtered=[]
 const root=()=>data.me?.role==='super'
 const role=x=>x==='super'?'Super Admin':'Admin'
 const show=(k)=>root()||['home','profile'].includes(k)||data.me.rights.includes(k)
@@ -29,16 +29,18 @@ async function request(action,body={}){
 function modal(t,body){dlg.innerHTML=`<div class="bar"><h3>${t}</h3><button aria-label="Yopish" data-cmd="close" style="font-size:28px">×</button></div>${body}`;if(!dlg.open)dlg.showModal()}
 function form(action,body,label,id=''){return `<form data-action="${action}" data-id="${id}">${body}<p class="alert" role="alert"></p><button class="btn">${label}</button></form>`}
 const pass='required type="password" minlength="12" maxlength="128" autocomplete="new-password"'
-const login=field('login','Login','','required pattern="[a-z][a-z0-9_.\\-]{2,31}" placeholder="Masalan, kotib" autocomplete="username"')
-function auth(reg){
+const login=field('login','Login','','required minlength="3" maxlength="32" placeholder="Login" autocomplete="username" autocapitalize="none"')
+function auth(reg=false){
  const isRoot=location.pathname.includes('super')||data.setup
- seed=reg?Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[n%32]).join(''):''
- main.innerHTML=`<div class="entry"><section class="brand">${brand}<small>2027 / 2028</small><h1>${isRoot?'Super Admin':'Admin'}<br>paneli</h1><p>${isRoot?'Xodimlar, kirish huquqlari va platforma sozlamalari.':'Arizalarni ko‘rib chiqing, murojaatlarga javob bering va yangiliklar tayyorlang.'}</p></section><section class="auth"><a href="/">Bosh sahifa</a><h2>${reg?data.setup?'Birinchi hisob':'Taklifni qabul qilish':'Xodimlar uchun kirish'}</h2><p>${reg?data.setup?'Loyiha egasi Vercel sozlamalaridan STIPENDIYA_SETUP qiymatini oladi.':'Super Admin bergan login va bir martalik kodni kiriting.':'Login, parol va autentifikator ilovasidagi kodni kiriting.'}</p>
- ${form(reg?'register':'login',login+(reg?field('invite','Faollashtirish kodi','','required type=password minlength=20 autocomplete=off'):'')+field('password',reg?'Yangi parol · kamida 12 belgi':'Parol','',reg?pass:pass.replace('new-password','current-password'))+(reg?`<p>Autentifikator ilovasida vaqtga asoslangan hisob qo‘shib, ushbu kalitni kiriting.</p><code>${seed}</code>`:'')+field('otp','Autentifikator kodi','','required pattern="[0-9]{6}" inputmode=numeric autocomplete=one-time-code placeholder="000000"'),reg?'Hisobni faollashtirish':'Kirish')}
- ${!data.setup?B(reg?'Kirishga qaytish':'Taklif bilan hisob ochish',reg?'login':'register'):''}</section></div>`
+ if(!reg)activation=null
+ const user=data.setup?'superadmin':(activation?.login||'')
+ const description=reg?'Keyingi kirishlar uchun kamida 12 belgili parol tanlang.':data.setup?'Birinchi kirishda Vercel sozlamalaridagi STIPENDIYA_SETUP qiymatini parol sifatida kiriting.':'Login va parolingizni kiriting.'
+ const inputs=field('login','Login',user,'required autocomplete=username autocapitalize=none '+(reg||data.setup?'readonly':''))+field('password',reg?'Yangi parol':'Parol','',reg?pass:pass.replace('new-password','current-password'))+(reg?field('repeat','Parolni takrorlang','',pass):'')+'<label class="check"><input type="checkbox" id="visiblePass">Parolni ko‘rsatish</label>'
+ main.innerHTML=`<div class="entry"><section class="brand">${brand}<small>2027 / 2028</small><h1>${isRoot?'Super Admin':'Admin'}<br>paneli</h1><p>${isRoot?'Xodimlar, kirish huquqlari va platforma sozlamalari.':'Arizalarni ko‘rib chiqing, murojaatlarga javob bering va yangiliklar tayyorlang.'}</p></section><section class="auth"><a href="/">Bosh sahifa</a><h2>${reg?'Yangi parol yaratish':'Kirish'}</h2><p>${description}</p>${form(reg?'register':'login',inputs,reg?'Saqlash va kirish':'Kirish')}${reg?B('Orqaga','login'):data.setup?'<a href="https://vercel.com/rxp1/stipendiya/settings/environment-variables" target="_blank" rel="noopener">Vercel sozlamalari</a>':'<small>Yangi xodimlar birinchi kirishda taklif kodini parol o‘rniga kiritadi.</small>'}</section></div>`
+ $('#visiblePass').onchange=e=>document.querySelectorAll('.auth input[name=password],.auth input[name=repeat]').forEach(x=>x.type=e.target.checked?'text':'password')
 }
 async function refresh(){
- try{data=await request('status');if(!data.me)return auth(data.setup||location.hash==='#invite');render()}
+ try{data=await request('status');if(!data.me)return auth(false);render()}
  catch(e){main.innerHTML=box('<p>'+esc(e.message)+'</p>'+B('Qayta urinish','refresh'))}
 }
 function render(){
@@ -61,7 +63,7 @@ function render(){
  if(tab==='sessions')html=box(table(['Xodim','Tugash vaqti','Amal'],data.sessions.map(s=>[esc(users.find(u=>u.id===s.user)?.login),date(s.end),s.current?'Joriy sessiya':B('Tugatish','revoke:'+s.id)])))
  if(tab==='audit')html=box(field('query','Jurnal bo‘yicha qidiruv','','type=search')+'<div id="results"></div>')
  if(tab==='settings')html=box(form('settings',area('notice','Bosh sahifadagi xabar',c.notice,'maxlength=250')+field('email','Aloqa uchun email',c.email,'type=email')+field('deadline','Sinov qabuli tugashi · Toshkent',c.deadline?.slice(0,16),'type=datetime-local')+check('accept','Sinov arizalarini qabul qilish',c.accept)+'<p>Rasmiy qabul yopiq. Bu sozlama faqat sinov arizalariga tegishli.</p>','Saqlash'))
- if(tab==='profile')html=box('<h3>'+esc(me.login)+' · '+role(me.role)+'</h3><p>Ikki bosqichli himoya faol</p>'+form('profile',field('current','Joriy parol','',pass.replace('new-password','current-password'))+field('password','Yangi parol · kamida 12 belgi','',pass),'Parolni yangilash'))
+ if(tab==='profile')html=box('<h3>'+esc(me.login)+' · '+role(me.role)+'</h3><p>Login va parol orqali kirish</p>'+form('profile',field('current','Joriy parol','',pass.replace('new-password','current-password'))+field('password','Yangi parol · kamida 12 belgi','',pass),'Parolni yangilash'))
  $('#view').innerHTML=html
  if($('#results')){filter();$('#view').oninput=filter}
 }
@@ -106,15 +108,20 @@ document.addEventListener('submit',async e=>{
  e.preventDefault()
  const f=e.target,d=Object.fromEntries(new FormData(f)),action=f.dataset.action
  d.id=f.dataset.id
- if(action==='register')d.seed=seed
+ if(action==='register'){
+ if(d.password!==d.repeat){f.querySelector('.alert').textContent='Parollar mos kelmadi';return}
+ d.invite=activation.password;delete d.repeat
+ }
+ if(action==='login')d.login=d.login.trim().toLowerCase()
  if(['invite','access'].includes(action))d.rights=rights.filter(k=>d[k])
  if(action==='settings'){d.accept=!!d.accept;if(d.deadline)d.deadline+=':00+05:00'}
  e.submitter.disabled=true
  try{
  const out=await request(action,d)
- const invite=out.invite;delete out.invite;data=out;seed=''
+ if(out.change){activation=d;auth(true);return}
+ const invite=out.invite;delete out.invite;data=out;activation=null
  dlg.close();render()
- if(invite)modal('Bir martalik taklif','<p>Xodimga login va kodni xavfsiz kanal orqali yuboring. Kod 24 soat amal qiladi va faqat hozir ko‘rsatiladi.</p><code>'+invite+'</code><a href="/admin#invite" target="_blank">Taklif sahifasi</a>')
+ if(invite)modal('Bir martalik taklif','<p>Xodimga login va vaqtinchalik parolni xavfsiz kanal orqali yuboring. Kod 24 soat amal qiladi va faqat hozir ko‘rsatiladi.</p><code>'+invite+'</code><a href="/admin#invite" target="_blank">Taklif sahifasi</a>')
  else toast('Muvaffaqiyatli bajarildi')
  }catch(err){f.querySelector('.alert').textContent=err.message}
  finally{e.submitter.disabled=false}
