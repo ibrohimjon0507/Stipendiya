@@ -14,7 +14,7 @@ function footerView(){
  <section><h3>Stipendiya</h3>${links(['about','competition','regulation','news'])}</section>
  <section><h3>Talabgorlar</h3>${links(['apply','login','results','faq'])}</section>
  <section><h3>Yordam</h3><p>Ariza yoki tanlov böyiça savolingiz bormi?</p><div id="emailLink"></div><a class="help" href="#/contact">${icon('edit')}Murojaat qiliş</a></section>
- </div><div class="footbase"><span>© ${new Date().getFullYear()} Yangi Özbekiston partiyasi</span><a href="#/privacy">Maxfiylik</a>${cloud?'<a href="/admin">Xodimlar</a>':''}<button onclick="window.scrollTo({top:0,behavior:'smooth'})">Yuqoriga <svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button></div></div>`
+ </div><div class="footbase"><span>© ${new Date().getFullYear()} Yangi Özbekiston partiyasi</span><a href="#/privacy">Maxfiylik</a>${cloud?'<a href="/admin">Xodimlar</a>':''}<button onclick="window.scrollTo({top:0,behavior:Motion.quiet.matches?'instant':'smooth'})">Yuqoriga <svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button></div></div>`
  if(cloud)bridge('public').then(c=>{
  if(c.email)$('#emailLink').innerHTML='<a href="mailto:'+esc(c.email)+'">'+esc(c.email)+'</a>'
  if(c.notice){const el=document.createElement('div');el.className='bulletin';el.textContent=c.notice;$('header').after(el)}
@@ -22,15 +22,20 @@ function footerView(){
 }
 footerView()
 
+let countRequest=0
 async function updateCounts(){
  if(document.hidden||!document.querySelector('[data-count]'))return
+ const seq=++countRequest
+ document.querySelectorAll('[data-count]').forEach(el=>{if(el.textContent==='…')el.classList.add('await-number')})
  try{
  const r=await fetch('/api/control?action=counts',{cache:'no-store'})
  if(!r.ok)throw Error()
  const counts=await r.json()
- document.querySelectorAll('[data-count]').forEach(el=>{el.textContent=counts[el.dataset.count].toLocaleString('ru-RU');el.removeAttribute('title')})
+ if(seq!==countRequest)return
+ document.querySelectorAll('[data-count]').forEach(el=>{Motion.count(el,counts[el.dataset.count]);el.removeAttribute('title')})
  }catch{
- document.querySelectorAll('[data-count]').forEach(el=>{el.textContent='—';el.title='Hisobni yangilab bölmadi'})
+ if(seq!==countRequest)return
+ document.querySelectorAll('[data-count]').forEach(el=>{el.classList.remove('await-number');el.textContent='—';el.title='Hisobni yangilab bölmadi'})
  }
 }
 if(cloud){setInterval(updateCounts,30000);document.addEventListener('visibilitychange',updateCounts)}

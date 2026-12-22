@@ -7,22 +7,24 @@ const input=(name,title,v='',attrs='required minlength="2" maxlength="100"')=>`<
 const act=(t,js,c='')=>`<button type="button" class="btn ${c}" onclick="${js}">${t}</button>`
 const submit=t=>`<button class="btn">${t}</button>`
 const form=(html,title)=>`<form>${html}<p class="error" role="alert" style="color:#ac2439;margin:14px 0"></p>${submit(title)}</form>`
-function handle(fn){const f=$('main form');f.onsubmit=async e=>{e.preventDefault();e.submitter.disabled=true;try{await fn(Object.fromEntries(new FormData(f)),f)}catch(err){f.querySelector('.error').textContent=err.message}finally{e.submitter.disabled=false}}}
+function handle(fn){const f=$('main form');f.onsubmit=async e=>{e.preventDefault();const end=Motion.busy(e.submitter);try{await fn(Object.fromEntries(new FormData(f)),f)}catch(err){f.querySelector('.error').textContent=err.message}finally{end()}}}
 async function api(path,data){const r=await fetch('/api/v1/'+path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Portal':'1'},body:JSON.stringify(data)}:{cache:'no-store'});const v=await r.json();if(!r.ok)throw Error(typeof v.detail==='string'?uzText(v.detail):'Ma’lumotlarni tekşiring.');return v}
 function go(k){if(location.hash==='#/'+k)route();else location.hash='/'+k}
 let state={},draft={},otp,phone,track,role
 const regions='Toşkent şahri|Qoraqalpoğiston Respublikasi|Andijon|Buxoro|Farğona|Jizzax|Namangan|Navoiy|Qaşqadaryo|Samarqand|Sirdaryo|Surxondaryo|Toşkent viloyati|Xorazm'.split('|')
-async function portal(k,arg){
+async function portal(k,arg,v){
 try{
 if(k==='contact')return contact()
-if(k==='news'||k==='results')return await archive(k,arg)
+if(k==='news'||k==='results')return await archive(k,arg,v)
 if(codes.includes(arg))track=arg
 if(cloud&&sessionStorage.demo!=='student')delete sessionStorage.demo
 if(k==='apply'&&!sessionStorage.demo&&!server)return welcome()
-if(server){state=await api('me');role=state.role}
+if(server){Motion.skeleton(pages[k]);const me=await api('me');if(!Motion.current(v))return;state=me;role=state.role}
 else {role=sessionStorage.demo;state=read('state')
 if(cloud&&role==='student'&&localStorage.getItem('stip27.owner')){
+Motion.skeleton(pages[k])
 const view=await bridge('mine')
+if(!Motion.current(v))return
 if(view.app&&view.app.code===state.code){state.number=view.app.number;state.status=view.app.status;state.reason=view.app.reason;save('state',state)}
 window.answersCloud=view.tickets
 }}
@@ -33,7 +35,7 @@ if(k==='apply'&&!['Tasdiqlandi','Rad etildi'].includes(state.status))return appl
 if(k==='receipt'&&state.code)return page('Tasdiqnoma',numberCard(true)+panel(`<h3>Sinov arizasi · ${esc(state.code)}</h3><p>2027/2028 · ${state.version}-versiya · ${esc(state.time)} (Toşkent)</p>${summary(state.data)}${act('Çop etiş / PDF','print()')}`),true)
 if(k==='exam'&&state.status==='Tasdiqlandi')return exam()
 cabinet()
-}catch(e){page('Ulaniş xatosi',info(esc(e.message))+act('Qayta uriniş','route()'))}}
+}catch(e){if(!Motion.current(v))return;page('Ulaniş xatosi',info(esc(e.message))+act('Qayta uriniş','route()'))}}
 function welcome(){page('Ariza topşiriş',panel(`<span class="pill">2027/2028</span><h3 style="margin-top:18px">Qabul hali oçilmagan</h3><p>${plan}</p><p>${qa[2][1]}</p><div class="row">${btn('login','Sinov kabinetiga kiriş','user')}${btn('competition/'+(track||'BA'),'Talablar','','light')}</div>`),true)}
 function login(){page('Şaxsiy kabinet',warning+panel(form(`<h3>Telefon orqali kiriş</h3><p>Sinov raqami oldindan kiritilgan. SMS yuborilmaydi.</p>${input('phone','Telefon raqami','+998000000001','required pattern="[+]99800[0-9]{7}" title="+99800 bilan boşlanadigan sinov raqami" type="tel"')}`,'Sinov kodini oliş')+'<p><a href="#/privacy">Maxfiylik şartlari</a></p>')+(server?panel('<a href="#/login/staff" onclick="employee(event)">Xodimlar uçun kiriş</a>'):cloud?panel('<div class="row">'+act('Talabgor sifatida sinaş',"enter('student')")+'<a href="/admin">Xodimlar uçun kiriş</a></div>'):panel('<h3>Jarayonni sinab köriş</h3><p>Bir brauzerda rollarni almaştirib, arizani tekşiring va anonim esseni baholang.</p><div class="row">'+act('Talabgor',"enter('student')")+act('Kotibiyat',"enter('staff')",'light')+act('Ekspert',"enter('expert')",'light')+'</div>')),true)
 handle(async d=>{phone=d.phone;otp=server?await api('otp',d):{code:String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000)};verify()})}
@@ -49,7 +51,7 @@ function application(){
 draft=state.draft||state.data||{}
 const d=draft,field=(k,attrs)=>input(k,labels[k],d[k],attrs)
 const files=['grades','proof','project']
-page('Elektron ariza',bar+warning+form(panel(`<h3>Şaxsiy ma’lumotlar</h3><div class="fields">${field('surname')}${field('name')}${field('father','maxlength=100 placeholder="Ixtiyoriy"')}${field('email','type=email placeholder="Ixtiyoriy"')}</div><h3>Ta’lim ma’lumotlari</h3><div class="fields">${select('track',labels.track,tracks,d.track||tracks[+(track==='MA')])}${select('course','Kurs',[1,2,3],d.course)}${field('uni','required minlength=2 list=universities')}<datalist id="universities"><option>Toşkent xalqaro universiteti</option><option>Özbekiston Milliy universiteti</option><option>Samarqand davlat universiteti</option></datalist>${field('major')}${select('region','Sinov hududi',regions,d.region)}</div><h3>Yutuqlar va loyiha</h3><div class="fields">${field('category')}${field('date','required type=date')}${field('award')}${field('title')}</div><p>Loyihada ism, telefon va OTM nomini yozmang. PDF ikki betgaça, har fayl 5 MB gaça. <a href="/Loyiha.txt" download>Şablonni oliş</a></p><p>${server?'Uçta sinov PDF faylini tanlang.':'Brauzerda fayl nomlari saqlanadi. Faylsiz tekşiriş uçun namuna tugmasini bosing.'}</p><div class="fields">${files.map(k=>`<label>${labels[k]}<input type="file" accept=".pdf" id="${k}"><small id="${k}Name">${esc(d[k])}</small></label>`).join('')}</div><div class="row">${!server?act('Namuna bilan töldiriş','example()','light'):''}${act('Qoralamani saqlaş','storeDraft()','light')}${btn('cabinet','Kabinet','','light')}</div>`),'Körib çiqiş'))
+page('Elektron ariza',bar+warning+form(panel(`<h3>Şaxsiy ma’lumotlar</h3><div class="fields">${field('surname')}${field('name')}${field('father','maxlength=100 placeholder="Ixtiyoriy"')}${field('email','type=email placeholder="Ixtiyoriy"')}</div><h3>Ta’lim ma’lumotlari</h3><div class="fields">${select('track',labels.track,tracks,d.track||tracks[+(track==='MA')])}${select('course','Kurs',[1,2,3],d.course)}${field('uni','required minlength=2 list=universities')}<datalist id="universities"><option>Toşkent xalqaro universiteti</option><option>Özbekiston Milliy universiteti</option><option>Samarqand davlat universiteti</option></datalist>${field('major')}${select('region','Sinov hududi',regions,d.region)}</div><h3>Yutuqlar va loyiha</h3><div class="fields">${field('category')}${field('date','required type=date')}${field('award')}${field('title')}</div><p>Loyihada ism, telefon va OTM nomini yozmang. PDF ikki betgaça, har fayl 5 MB gaça. <a href="/Loyiha.txt" download>Şablonni oliş</a></p><p>${server?'Uçta sinov PDF faylini tanlang.':'Brauzerda fayl nomlari saqlanadi. Faylsiz tekşiriş uçun namuna tugmasini bosing.'}</p><div class="fields">${files.map(k=>`<label>${labels[k]}<input type="file" accept=".pdf" id="${k}"><small id="${k}Name">${esc(d[k])}</small></label>`).join('')}</div><div class="row">${!server?act('Namuna bilan töldiriş','example()','light'):''}${act('Qoralamani saqlaş','storeDraft(this)','light')}${btn('cabinet','Kabinet','','light')}</div>`),'Körib çiqiş'))
 const course=()=>{const ma=$('#track').value===tracks[1];[...$('#course').options].forEach(o=>o.disabled=ma&&o.value!=='1');if(ma)$('#course').value='1'}
 course();$('#track').onchange=course
 if(state.code)$('#track').disabled=true
@@ -61,7 +63,7 @@ if(file.size>5242880||await file.slice(0,5).text()!=='%PDF-')throw Error('5 MB g
 if(server){const f=new FormData();f.append('file',file);const r=await fetch('/api/v1/file/'+k,{method:'POST',body:f,headers:{'X-Portal':'1'}});const j=await r.json();if(!r.ok)throw Error(uzText(j.detail));data[k]=j.id}
 else {const count=(await file.text()).match(/\/Type\s*\/Page\b/g)?.length;if(k==='project'&&count>2)throw Error('Loyiha '+count+' bet. Iltimos, 2 betgaça qisqartiring.');data[k]=file.name}}
 return data}
-async function storeDraft(){try{state.draft=await gather();if(server)await api('draft',state.draft);else save('state',state);toast('Qoralama saqlandi')}catch(e){toast(e.message)}}
+async function storeDraft(button){const end=Motion.busy(button);try{state.draft=await gather();if(server)await api('draft',state.draft);else save('state',state);toast('Qoralama saqlandi')}catch(e){toast(e.message)}finally{end()}}
 function review(){state.draft=draft;page('Arizani tekşiring',warning+(cloud?info('Sinov kotibiyatiga faqat kurs, yönaliş va hudud yuboriladi. Şaxsiy fayllar uzatilmaydi.'): '')+panel(summary(draft)+act('Tahrirlaş','application()','light'))+panel(form(['Nizom loyihasi bilan tanişdim','Ma’lumotlar töğriligini tasdiqlayman','Sinov ma’lumotlariga işlov berişga roziman','Ismim e’lon qilinişiga roziman (ixtiyoriy)'].map((x,i)=>`<label><input name="ok${i}" type="checkbox" ${i<3?'required':''}>${x}</label>`).join(''),'Sinov arizasini yuboriş')),true);scrollTo(0,0)
 handle(async d=>{if(server)await api('applications/1/versions',{data:draft,consents:d,version:state.version||0,key:crypto.randomUUID()})
 else{const synced=cloud?await bridge('apply',{track:codes[tracks.indexOf(draft.track)],course:draft.course,region:regions.indexOf(draft.region),version:state.remoteVersion||0}):{}
@@ -73,7 +75,10 @@ if(cloud){page('Aloqa',warning+panel(form('<h3>Kotibiyatga murojaat</h3><p>Faqat
 handle(async d=>{await bridge('support',d);page('Aloqa',info('Murojaat saqlandi. Javobni talabgor kabinetidan köring.')+btn('login','Kabinet'),true)});return}
 page('Aloqa',warning+panel(form(`<h3>Kotibiyatga murojaat</h3><p>Rasmiy aloqa kanallari hali tasdiqlanmagan. Xabar sinov kabinetida qoladi.</p>${select('type','Mavzu',['Texnik yordam','Ariza','Rozilikni qaytarish','Boshqa'])}<label>Xabar<textarea name="body" minlength="10" maxlength="2000" required></textarea></label>`,'Sinov xabarini saqlaş')),true)
 handle(async d=>{if(server)await api('contact',d);else save('messages',[...read('messages',[]),d]);page('Aloqa',info('Sinov xabari saqlandi. Rasmiy kotibiyatga yuborilmadi.'),true)})}
-async function archive(k,arg){let data=server?await api(k):cloud&&k==='news'?(await bridge('public')).posts.map(x=>({...x,time:new Date(x.time).toLocaleString('ru-RU',{timeZone:'Asia/Tashkent'})})):read(k,[])
+async function archive(k,arg,v){
+if(server||cloud&&k==='news')Motion.skeleton(pages[k])
+let data=server?await api(k):cloud&&k==='news'?(await bridge('public')).posts.map(x=>({...x,time:new Date(x.time).toLocaleString('ru-RU',{timeZone:'Asia/Tashkent'})})):read(k,[])
+if(!Motion.current(v))return
 if(k==='news'){if(data[Number(arg)]){let x=data[Number(arg)];return page(esc(x.title),panel(`<small>${esc(x.time)}</small><pre>${esc(x.body)}</pre>${btn('news','Yangiliklar')}`),true)}
 page('Yangiliklar',input('search','Arxivdan izlaş','','type=search')+'<section id="list"></section>')
 const refresh=()=>$('#list').innerHTML=data.map((x,i)=>(x.title+x.body).toLowerCase().includes($('#search').value.toLowerCase())?panel(`<small>${esc(x.time)}</small><h3><a href="#/news/${i}">${esc(x.title)}</a></h3>`):'').join('')||info(data.length?'Heç narsa topilmadi.':'Hozirça rasmiy e’lonlar yöq. '+plan);$('#search').oninput=refresh;return refresh()}

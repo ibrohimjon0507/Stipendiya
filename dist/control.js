@@ -40,9 +40,11 @@ function auth(reg=false){
  main.innerHTML=`<div class="entry"><section class="brand">${brand}<small>2027 / 2028</small><h1>${isRoot?'Super Admin':'Admin'}<br>paneli</h1><p>${isRoot?'Xodimlar, kiriş huquqlari va platforma sozlamalari.':'Arizalarni körib çiqing, murojaatlarga javob bering va yangiliklar tayyorlang.'}</p></section><section class="auth"><a href="/">Boş sahifa</a><h2>${reg?'Yangi parol yaratiş':'Kiriş'}</h2><p>${description}</p>${form(reg?'register':'login',inputs,reg?'Saqlaş va kiriş':'Kiriş')}${reg?B('Orqaga','login'):data.setup?'<a href="https://vercel.com/rxp1/stipendiya/settings/environment-variables" target="_blank" rel="noopener">Vercel sozlamalari</a>':'<small>Yangi xodimlar birinçi kirişda taklif kodini parol örniga kiritadi.</small>'}</section></div>`
  $('#visiblePass').onchange=e=>document.querySelectorAll('.auth input[name=password],.auth input[name=repeat]').forEach(x=>x.type=e.target.checked?'text':'password')
 }
-async function refresh(){
+async function refresh(button){
+ const end=Motion.busy(button)
  try{data=await request('status');if(!data.me)return auth(false);render()}
  catch(e){main.innerHTML=box('<p>'+esc(e.message)+'</p>'+B('Qayta uriniş','refresh'))}
+ finally{end()}
 }
 function render(){
  if(!show(tab))tab='home'
@@ -85,10 +87,10 @@ document.addEventListener('click',async e=>{
  if(k==='close')return dlg.close()
  if(k==='menu')return $('.side').classList.toggle('visible')
  if(k==='tab'){tab=id;render();scrollTo(0,0);return}
- if(k==='refresh')return refresh()
- if(k==='latest'){tab='applications';return refresh()}
+ if(k==='refresh')return refresh(e.target.closest('button'))
+ if(k==='latest'){tab='applications';return refresh(e.target.closest('button'))}
  if(k==='login'||k==='register')return auth(k==='register')
- if(k==='logout'){try{await request('logout');location.replace('/admin')}catch(e){toast(e.message)}return}
+ if(k==='logout'){const end=Motion.busy(e.target.closest('button'));try{await request('logout');location.replace('/admin')}catch(e){toast(e.message)}finally{end()}return}
  if(k==='stats')return csv([['Jami','BA','MA','Tasdiqlangan','Kutilmoqda'],[data.stats.apps,data.stats.ba,data.stats.apps-data.stats.ba,data.stats.approved,data.stats.waiting]])
  if(k==='export')return csv([['Raqam','Kod','Hudud','Kurs','Holat','Sana'],...filtered.map(a=>[a.number,a.code,region[a.region],a.course,uzText(a.status),date(a.time)])])
  if(k==='review'){
@@ -117,7 +119,7 @@ document.addEventListener('submit',async e=>{
  if(action==='login')d.login=d.login.trim().toLowerCase()
  if(['invite','access'].includes(action))d.rights=rights.filter(k=>d[k])
  if(action==='settings'){d.accept=!!d.accept;if(d.deadline)d.deadline+=':00+05:00'}
- e.submitter.disabled=true
+ const end=Motion.busy(e.submitter)
  try{
  const out=await request(action,d)
  if(out.change){activation=d;auth(true);return}
@@ -126,7 +128,7 @@ document.addEventListener('submit',async e=>{
  if(invite)modal('Bir martalik taklif','<p>Xodimga login va vaqtinçalik parolni xavfsiz kanal orqali yuboring. Kod 24 soat amal qiladi va faqat hozir körsatiladi.</p><code>'+invite+'</code><a href="/admin#invite" target="_blank">Taklif sahifasi</a>')
  else toast('Muvaffaqiyatli bajarildi')
  }catch(err){f.querySelector('.alert').textContent=err.message}
- finally{e.submitter.disabled=false}
+ finally{end()}
 })
 refresh()
 

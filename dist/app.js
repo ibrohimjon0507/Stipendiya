@@ -48,14 +48,23 @@ function competition(i){page('Tanlov şartlari',`<div class="row">${tracks.map((
 ${panel(`<h3>Baholaş mezonlari</h3><p>Hujjatlar uçun ball berilmaydi. Hududiy bosqiçda kamida 27/45 ball töplaganlar orasidan eng yaxşi ${i?74:340} talabgor va çegara baliga teng natija körsatganlar finalga ötadi.</p>
 ${faq([['Esse · 20 ball',`Uç mavzudan birini tanlab 60 daqiqada ${i?'400–500':'300–400'} söz yozing. Muammo 4, dalillar 6, taklif 6, bayon 4 ball.`],['Test · 25 ball','40 daqiqada 8 ta huquqiy, 4 ta Ustav, 5 ta Dastur va 8 ta sönggi 12 oydagi islohotlar böyiça savol. Har töğri javob uçun 1 ball.'],['Loyiha himoyasi · 35 ball','7 daqiqa. Ehtiyoj 7, yeçim 7, amalga oşiriş 8, xarajatlar 5, natijani ölçaş 8 ball.'],['Suhbat · 20 ball','10 daqiqa. Şaxsiy hissa 6, yangi vaziyat 8, kasbiy reja 6 ball.'],qa[8]])}<p>Yakuniy reyting uçun kamida 70/100 ball kerak. Tenglikda himoya, söng esse bali, zarur bölsa qöşimça savol natijasi hisobga olinadi.</p>`)}
 <div class="row">${btn('apply/'+codes[i],'Ariza topşiriş','edit')}<a class="btn light" download href="/Loyiha.txt">Loyiha şabloni</a></div>`)}
-function publicPage(k,arg){
+function publicPage(k,arg,v){
 if(!k)return home()
 if(k==='competition')return competition(+(arg==='MA'))
 if(k==='about')return page(pages[k],panel('<h3>Ta’lim va taşabbusni qöllab-quvvatlaş</h3><p>Yangi Özbekiston partiyasi talabalarning bilimini, mustaqil fikrlaşini va amaliy muammolarga yeçim taklif qiliş qobiliyatini rağbatlantirişni maqsad qilgan. Tanlovni Markaziy apparat kotibiyati taşkil etadi.</p><p>'+qa[0][1]+'</p><p>Ğoliblar bilan şartnoma tuziladi. Tölovlar sentabrdan iyungaça davom etadi.</p>'+btn('contact','Boğlaniş'))+cards)
 if(k==='regulation')return page('Tanlov nizomi',info('Tasdiqlangan nizom va uning PDF nusxasi hali e’lon qilinmagan. Quyida 2026-yil 20-dekabrdagi texnik topşiriq (2.0) asosidagi qisqaça loyiha berilgan.')+panel(qa.slice(0,4).concat(qa.slice(5)).map(([q,a])=>`<h3>${q}</h3><p>${a}</p>`).join('')+'<button class="btn" onclick="print()">Çop etiş / PDF</button>'),true)
 if(k==='privacy')return page(pages[k],panel('<h3>Sinov muhiti · 1.0 · 22.12.2026</h3><p>Faqat sun’iy ma’lumotlardan foydalaning. Haqiqiy telefon, şaxsiy hujjat yoki bank rekvizitini kiritmang. Sinov arizalari jarayonni tekşiriş uçun saqlanadi. A’zolik ma’lumoti yiğilmaydi.</p><p>Körgazma rejimida ma’lumot şu brauzerda saqlanadi. Mahalliy server işga tuşirilsa, uning sinov bazasida saqlanadi. Vercel sinovida anonim ariza kodi, kurs, hudud, yönaliş, murojaat mavzusi va tasodifiy identifikator saqlanadi. Şaxsiy hujjatlar serverga uzatilmaydi. Brauzer ma’lumotlarini tozalaş serverdagi yozuvlarni öçirmaydi.</p><p>Rasmiy saqlaş muddati va operator tasdiqlanmagan. Rozilikni qaytariş böyiça <a href="#/contact">murojaat şakli</a> mavjud.</p>'),true)
 if(k==='faq') {page(pages[k],'<label>Savol izlaş<input type="search" id="q" placeholder="Masalan, loyiha"></label><div id="answers">'+faq()+'</div>',true);$('#q').oninput=e=>$('#answers').innerHTML=faq(qa.filter(x=>x.join(' ').toLowerCase().includes(uzText(e.target.value.toLowerCase()))))||info('Savol topilmadi. <a href="#/contact">Boğlaniş</a>');return}
-return portal(k,arg)}
-function route(){dialog.close();$('nav').classList.remove('open');clearInterval(window.timer);let [k,arg]=(location.hash.slice(2)||location.pathname.slice(1)).split('/');if(!(Object.hasOwn(pages,k)))k='';document.title=(k?pages[k]+' | ':'')+'Yangi Özbekiston partiyasi stipendiyasi';document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#/'+k));publicPage(k,arg);if(cloud)updateCounts();scrollTo(0,0)}
+return portal(k,arg,v)}
+async function route(){dialog.close();$('nav').classList.remove('open');clearInterval(window.timer);let [k,arg]=(location.hash.slice(2)||location.pathname.slice(1)).split('/');if(!(Object.hasOwn(pages,k)))k='';document.title=(k?pages[k]+' | ':'')+'Yangi Özbekiston partiyasi stipendiyasi';document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#/'+k));const v=Motion.begin()
+scrollTo(0,0)
+const pending=publicPage(k,arg,v)
+if(pending?.then){
+ const end=Motion.busy()
+ try{await pending}finally{end()}
+}
+if(!Motion.current(v))return
+Motion.prepare()
+if(cloud)updateCounts()}
 window.onhashchange=route
 document.addEventListener('click',e=>{if(e.target.closest('a'))$('nav').classList.remove('open')})
