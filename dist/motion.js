@@ -1,6 +1,21 @@
 const Motion=(()=>{
  const root=document.documentElement
  const quiet=matchMedia('(prefers-reduced-motion: reduce)')
+ const splash=document.querySelector('main .starting')
+ if(splash){
+  const main=splash.parentElement
+  const started=performance.now()
+  document.body.append(splash)
+  const watch=new MutationObserver(()=>{
+   if(!main.children.length)return
+   watch.disconnect()
+   setTimeout(()=>{
+    splash.classList.add('depart')
+    setTimeout(()=>splash.remove(),quiet.matches?0:240)
+   },quiet.matches?0:Math.max(0,520-performance.now()+started))
+  })
+  watch.observe(main,{childList:true})
+ }
  const rail=document.createElement('div')
  rail.className='load-line'
  rail.setAttribute('aria-hidden','true')
@@ -20,7 +35,7 @@ const Motion=(()=>{
  }
  function skeleton(label){
   const main=document.querySelector('main')
-  if(main.querySelector('.starting'))return
+  if(document.querySelector('.starting:not(.depart)'))return
   main.innerHTML='<div class="wrap pending-page" role="status"><div class="pending-title"><span class="orbit"><img src="/logo.svg" alt=""></span><span></span></div><div aria-hidden="true">'+
    '<div class="placeholder-card"><i></i><i></i><i></i><i></i></div>'.repeat(2)+'</div></div>'
   main.querySelector('.pending-title span:last-child').textContent=label+' · Yuklanmoqda…'
@@ -45,7 +60,7 @@ const Motion=(()=>{
    else if(img.complete)settle()
    else img.onload=img.onerror=settle
   }
-  document.querySelectorAll('main .section h2,.track,.steps>div,.band,.faqs details,.footgrid section').forEach(el=>{
+  document.querySelectorAll('main .section h2,.track,.steps:not(.stage-deck)>div,.band,.faqs details,.footgrid section').forEach(el=>{
    if(el.matches('.track,.steps>div,.footgrid section'))el.style.setProperty('--lag',Array.from(el.parentNode.children).indexOf(el)*65+'ms')
    if(!el.classList.contains('reveal-now'))reveal?.observe(el)
   })

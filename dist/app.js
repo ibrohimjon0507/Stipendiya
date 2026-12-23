@@ -36,11 +36,14 @@ const tracks=['Bakalavriat','Magistratura'],codes=['BA','MA']
 const cards=`<div class="grid">${tracks.map((x,i)=>`<a class="track" href="#/competition/${codes[i]}"><img src="/art${i}.webp" alt=""><h3>${x}</h3><p>${i?'1-kurs':'1–3-kurs'} talabalari uçun</p><strong>${i?'1 500 000':'1 000 000'} söm <small>/ oy</small></strong><hr><b>${i?37:170} ta örin</b> · Batafsil${cloud?`<div class="applied">${icon("user")}<span>Sinov arizalari</span><strong data-count="${codes[i]}">…</strong></div>`:""}</a>`).join('')}</div><p class="note">2027/2028-yil uçun reja. Kvota va stipendiya miqdori tasdiqlangaç, rasmiy e’lon beriladi.</p>`
 const steps=`<div class="steps">${[['edit','Elektron ariza','Aprel','Ta’lim ma’lumotlari va hujjatlarni yuboring.'],['book','Hududiy sinov','May','Esse yozing va 25 ta test savoliga javob bering.'],['screen','Respublika bosqiçi','Iyun','Loyihangizni himoya qiling va suhbatdan öting.'],['cup','Taqdirlaş','Yakun','Şaxsiy kodingiz orqali natijani tekşiring.']].map(([i,t,m,p])=>`<div>${icon(i)}<h3>${t}</h3><p><b>${m}.</b> ${p}</p></div>`).join('')}</div>`
 const plan='Tanlov hali e’lon qilinmagan. Qabul 2027-yil aprel oyiga rejalaştirilgan.'
+let unmountSlides
 function home(){main.innerHTML=`<section class="hero"><div class="photo" role="img" aria-label="Registon maydonida uç nafar yigit va uç nafar qiz"></div><div class="wrap"><div class="pill">${icon('date')}2027/2028-öquv yili</div><h1>Yangi Özbekiston<br>partiyasi <span>stipendiyasi</span></h1><p>Bakalavriat va magistraturada tahsil olayotgan iqtidorli, taşabbuskor va faol talabalar uçun stipendiya tanlovi.</p><div class="row actions">${btn('apply','Ariza topşiriş','edit')}${btn('regulation','Tanlov nizomi','doc','light')}</div><div class="row status"><i class="dot"></i>Qabul boşlanmagan · 2027-yil aprel (reja)</div></div></section>
 <section class="wrap section"><div class="bar"><h2>Ta’lim yönalişlari</h2>${cloud?'<span class="pill">Jami sinov arizalari <b data-count="total">…</b></span>':""}</div>${cards}</section>
 <section class="soft section"><div class="wrap"><div class="bar"><h2>Tanlov bosqiçlari</h2><a href="#/competition">Baholaş mezonlari</a></div>${steps}</div></section>
 <section class="wrap section"><div class="band bar"><div><h2>Tanlov natijalari</h2><p>Natijalar e’lon qilingaç, ariza kodingiz orqali ballingizni bilib oling.</p></div>${btn('results','Natijani tekşiriş','search','light')}</div></section>
-<section class="wrap faqs" style="padding-bottom:65px"><div class="bar"><h2>Köp söraladigan savollar</h2><a href="#/faq">Barça savollar</a></div>${faq(qa.slice(0,4))}</section>`}
+<section class="wrap faqs" style="padding-bottom:65px"><div class="bar"><h2>Köp söraladigan savollar</h2><a href="#/faq">Barça savollar</a></div>${faq(qa.slice(0,4))}</section>`
+unmountSlides=mountCarousels($('.hero'),$('.soft .steps'))
+}
 const info=s=>`<div class="info">${s}</div>`
 const panel=s=>`<div class="panel">${s}</div>`
 const select=(id,label,list,v='')=>`<label>${label}<select id="${id}" name="${id}">${list.map(x=>`<option value="${esc(x)}" ${uzText(x)===uzText(v)?'selected':''}>${esc(uzText(x))}</option>`).join('')}</select></label>`
@@ -56,7 +59,12 @@ if(k==='regulation')return page('Tanlov nizomi',info('Tasdiqlangan nizom va unin
 if(k==='privacy')return page(pages[k],panel('<h3>Sinov muhiti · 1.0 · 22.12.2026</h3><p>Faqat sun’iy ma’lumotlardan foydalaning. Haqiqiy telefon, şaxsiy hujjat yoki bank rekvizitini kiritmang. Sinov arizalari jarayonni tekşiriş uçun saqlanadi. A’zolik ma’lumoti yiğilmaydi.</p><p>Körgazma rejimida ma’lumot şu brauzerda saqlanadi. Mahalliy server işga tuşirilsa, uning sinov bazasida saqlanadi. Vercel sinovida anonim ariza kodi, kurs, hudud, yönaliş, murojaat mavzusi va tasodifiy identifikator saqlanadi. Şaxsiy hujjatlar serverga uzatilmaydi. Brauzer ma’lumotlarini tozalaş serverdagi yozuvlarni öçirmaydi.</p><p>Rasmiy saqlaş muddati va operator tasdiqlanmagan. Rozilikni qaytariş böyiça <a href="#/contact">murojaat şakli</a> mavjud.</p>'),true)
 if(k==='faq') {page(pages[k],'<label>Savol izlaş<input type="search" id="q" placeholder="Masalan, loyiha"></label><div id="answers">'+faq()+'</div>',true);$('#q').oninput=e=>$('#answers').innerHTML=faq(qa.filter(x=>x.join(' ').toLowerCase().includes(uzText(e.target.value.toLowerCase()))))||info('Savol topilmadi. <a href="#/contact">Boğlaniş</a>');return}
 return portal(k,arg,v)}
-async function route(){dialog.close();$('nav').classList.remove('open');clearInterval(window.timer);let [k,arg]=(location.hash.slice(2)||location.pathname.slice(1)).split('/');if(!(Object.hasOwn(pages,k)))k='';document.title=(k?pages[k]+' | ':'')+'Yangi Özbekiston partiyasi stipendiyasi';document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#/'+k));const v=Motion.begin()
+async function route(){
+unmountSlides?.()
+unmountSlides=null
+const finishRoute=Motion.busy()
+requestAnimationFrame(()=>setTimeout(finishRoute,300))
+dialog.close();$('nav').classList.remove('open');clearInterval(window.timer);let [k,arg]=(location.hash.slice(2)||location.pathname.slice(1)).split('/');if(!(Object.hasOwn(pages,k)))k='';document.title=(k?pages[k]+' | ':'')+'Yangi Özbekiston partiyasi stipendiyasi';document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#/'+k));const v=Motion.begin()
 scrollTo(0,0)
 const pending=publicPage(k,arg,v)
 if(pending?.then){
