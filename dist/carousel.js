@@ -11,7 +11,7 @@ function mountCarousels(hero,stages){
    '<h1>'+name+'<br><span>stipendiyasi</span></h1><p>'+
    (i?'1-kurs talabalari uçun 37 ta örin va oyiga 1 500 000 söm stipendiya rejalaştirilgan.':'1–3-kurs talabalari uçun 170 ta örin va oyiga 1 000 000 söm stipendiya rejalaştirilgan.')+
    '</p><div class="row actions">'+btn('competition/'+codes[i],'Tanlov şartlari','book')+btn('apply/'+codes[i],'Ariza topşiriş','edit','light')+'</div>'+
-   '<div class="row status"><i class="dot"></i>Qabul boşlanmagan · 2027-yil aprel (reja)</div>'
+   '<div class="row status"><i class="dot"></i><span data-season="status">Qabul boşlanmagan · 2027-yil aprel (reja)</span></div>'
   deck.append(card)
  }
  host.append(deck)

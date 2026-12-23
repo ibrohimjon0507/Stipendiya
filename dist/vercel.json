@@ -4,6 +4,10 @@
   "outputDirectory": ".",
   "rewrites": [
     {
+      "source": "/api/v1/:path",
+      "destination": "/api/portal?path=:path"
+    },
+    {
       "source": "/:page(admin|super-admin)",
       "destination": "/control.html"
     },
@@ -34,5 +38,8 @@
         }
       ]
     }
+  ],
+  "regions": [
+    "fra1"
   ]
 }

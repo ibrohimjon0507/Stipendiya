@@ -1,5 +1,4 @@
 const uzText=v=>String(v??'').replace(/O[‘’ʻʼ']/g,'Ö').replace(/o[‘’ʻʼ']/g,'ö').replace(/G[‘’ʻʼ']/g,'Ğ').replace(/g[‘’ʻʼ']/g,'ğ').replaceAll('Sh','Ş').replaceAll('sh','ş').replaceAll('Ch','Ç').replaceAll('ch','ç')
-const cloud=!window.LOCAL_SERVER&&!['localhost','127.0.0.1',''].includes(location.hostname)
 const $=s=>document.querySelector(s), main=$('main'), dialog=$('dialog')
 const icons={
 user:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
@@ -25,7 +24,7 @@ const qa=[
 ['Arizalar qaçon qabul qilinadi?','Reja böyiça 2027-yil martda e’lon beriladi. Aprelda qabul 20 kalendar kun davom etadi. Aniq sana va vaqt hali tasdiqlanmagan.'],
 ['Qanday hujjatlar tayyorlaş kerak?','Elektron arizaga transkript yoki baholar köçirmasi, yutuqlar haqida ma’lumot va dalil hamda ikki betgaça loyiha taklifi ilova qilinadi. A’zolik hujjati söralmaydi.'],
 ['Tanlovda iştirok etiş pullikmi?','Iştirok bepul. Har bir talabgor bir mavsumda faqat bitta ta’lim dasturi böyiça ariza beradi.'],
-['Kabinetga qanday kiraman?','Qabul oçilganda +998 raqamingizni kiritib, SMS kod bilan tasdiqlaysiz. Kod 5 daqiqa amal qiladi. Hozir faqat sinov kabineti oçiq.'],
+['Kabinetga qanday kiraman?','+998 raqamingizni kiritib, Telegram’dagi «Verification Codes» çatiga kelgan kod bilan tasdiqlaysiz. Kod 5 daqiqa amal qiladi. Raqamingiz Telegram’ga ulangan bölişi kerak.'],
 ['Hududiy sinov qanday ötadi?','Nazorat ostida esse uçun 60 daqiqa va 25 savollik test uçun 40 daqiqa beriladi. Ikki sinov orasida tanaffus bor.'],
 ['Loyiha tayyor mahsulot bölişi şartmi?','Yöq. Ikki betlik PDFda muammo, foydalanuvçi, yeçim, xarajatlar va natijani baholaş usulini asoslang. Ism, OTM yoki telefon yozmang.'],
 ['Texnik uziliş yuz bersa nima qilaman?','Nazoratçiga xabar bering. Vaqt va oxirgi saqlangan javob qayd etiladi. Dalolatnoma asosida vaqt tiklanişi yoki teng variant berilişi mumkin.'],
@@ -33,12 +32,12 @@ const qa=[
 ['Stipendiya qança vaqt tölanadi?','Loyihada sentabrdan iyungaça 10 oy davomida har oyning 25-sanasigaça tölaş nazarda tutilgan.']]
 const faq=(q=qa)=>q.map(([a,b])=>`<details><summary>${a}</summary><p>${b}</p></details>`).join('')
 const tracks=['Bakalavriat','Magistratura'],codes=['BA','MA']
-const cards=`<div class="grid">${tracks.map((x,i)=>`<a class="track" href="#/competition/${codes[i]}"><img src="/art${i}.webp" alt=""><h3>${x}</h3><p>${i?'1-kurs':'1–3-kurs'} talabalari uçun</p><strong>${i?'1 500 000':'1 000 000'} söm <small>/ oy</small></strong><hr><b>${i?37:170} ta örin</b> · Batafsil${cloud?`<div class="applied">${icon("user")}<span>Sinov arizalari</span><strong data-count="${codes[i]}">…</strong></div>`:""}</a>`).join('')}</div><p class="note">2027/2028-yil uçun reja. Kvota va stipendiya miqdori tasdiqlangaç, rasmiy e’lon beriladi.</p>`
+const cards=`<div class="grid">${tracks.map((x,i)=>`<a class="track" href="#/competition/${codes[i]}"><img src="/art${i}.webp" alt=""><h3>${x}</h3><p>${i?'1-kurs':'1–3-kurs'} talabalari uçun</p><strong>${i?'1 500 000':'1 000 000'} söm <small>/ oy</small></strong><hr><b>${i?37:170} ta örin</b> · Batafsil<div class="applied">${icon("user")}<span data-season="apps">Sinov arizalari</span><strong data-count="${codes[i]}">…</strong></div></a>`).join('')}</div><p class="note">2027/2028-yil uçun reja. Kvota va stipendiya miqdori tasdiqlangaç, rasmiy e’lon beriladi.</p>`
 const steps=`<div class="steps">${[['edit','Elektron ariza','Aprel','Ta’lim ma’lumotlari va hujjatlarni yuboring.'],['book','Hududiy sinov','May','Esse yozing va 25 ta test savoliga javob bering.'],['screen','Respublika bosqiçi','Iyun','Loyihangizni himoya qiling va suhbatdan öting.'],['cup','Taqdirlaş','Yakun','Şaxsiy kodingiz orqali natijani tekşiring.']].map(([i,t,m,p])=>`<div>${icon(i)}<h3>${t}</h3><p><b>${m}.</b> ${p}</p></div>`).join('')}</div>`
 const plan='Tanlov hali e’lon qilinmagan. Qabul 2027-yil aprel oyiga rejalaştirilgan.'
 let unmountSlides
-function home(){main.innerHTML=`<section class="hero"><div class="photo" role="img" aria-label="Registon maydonida uç nafar yigit va uç nafar qiz"></div><div class="wrap"><div class="pill">${icon('date')}2027/2028-öquv yili</div><h1>Yangi Özbekiston<br>partiyasi <span>stipendiyasi</span></h1><p>Bakalavriat va magistraturada tahsil olayotgan iqtidorli, taşabbuskor va faol talabalar uçun stipendiya tanlovi.</p><div class="row actions">${btn('apply','Ariza topşiriş','edit')}${btn('regulation','Tanlov nizomi','doc','light')}</div><div class="row status"><i class="dot"></i>Qabul boşlanmagan · 2027-yil aprel (reja)</div></div></section>
-<section class="wrap section"><div class="bar"><h2>Ta’lim yönalişlari</h2>${cloud?'<span class="pill">Jami sinov arizalari <b data-count="total">…</b></span>':""}</div>${cards}</section>
+function home(){main.innerHTML=`<section class="hero"><div class="photo" role="img" aria-label="Registon maydonida uç nafar yigit va uç nafar qiz"></div><div class="wrap"><div class="pill">${icon('date')}2027/2028-öquv yili</div><h1>Yangi Özbekiston<br>partiyasi <span>stipendiyasi</span></h1><p>Bakalavriat va magistraturada tahsil olayotgan iqtidorli, taşabbuskor va faol talabalar uçun stipendiya tanlovi.</p><div class="row actions">${btn('apply','Ariza topşiriş','edit')}${btn('regulation','Tanlov nizomi','doc','light')}</div><div class="row status"><i class="dot"></i><span data-season="status">Qabul boşlanmagan · 2027-yil aprel (reja)</span></div></div></section>
+<section class="wrap section"><div class="bar"><h2>Ta’lim yönalişlari</h2><span class="pill">Jami · <span data-season="apps">Sinov arizalari</span> <b data-count="total">…</b></span></div>${cards}</section>
 <section class="soft section"><div class="wrap"><div class="bar"><h2>Tanlov bosqiçlari</h2><a href="#/competition">Baholaş mezonlari</a></div>${steps}</div></section>
 <section class="wrap section"><div class="band bar"><div><h2>Tanlov natijalari</h2><p>Natijalar e’lon qilingaç, ariza kodingiz orqali ballingizni bilib oling.</p></div>${btn('results','Natijani tekşiriş','search','light')}</div></section>
 <section class="wrap faqs" style="padding-bottom:65px"><div class="bar"><h2>Köp söraladigan savollar</h2><a href="#/faq">Barça savollar</a></div>${faq(qa.slice(0,4))}</section>`
@@ -56,7 +55,7 @@ if(!k)return home()
 if(k==='competition')return competition(+(arg==='MA'))
 if(k==='about')return page(pages[k],panel('<h3>Ta’lim va taşabbusni qöllab-quvvatlaş</h3><p>Yangi Özbekiston partiyasi talabalarning bilimini, mustaqil fikrlaşini va amaliy muammolarga yeçim taklif qiliş qobiliyatini rağbatlantirişni maqsad qilgan. Tanlovni Markaziy apparat kotibiyati taşkil etadi.</p><p>'+qa[0][1]+'</p><p>Ğoliblar bilan şartnoma tuziladi. Tölovlar sentabrdan iyungaça davom etadi.</p>'+btn('contact','Boğlaniş'))+cards)
 if(k==='regulation')return page('Tanlov nizomi',info('Tasdiqlangan nizom va uning PDF nusxasi hali e’lon qilinmagan. Quyida 2026-yil 20-dekabrdagi texnik topşiriq (2.0) asosidagi qisqaça loyiha berilgan.')+panel(qa.slice(0,4).concat(qa.slice(5)).map(([q,a])=>`<h3>${q}</h3><p>${a}</p>`).join('')+'<button class="btn" onclick="print()">Çop etiş / PDF</button>'),true)
-if(k==='privacy')return page(pages[k],panel('<h3>Sinov muhiti · 1.0 · 22.12.2026</h3><p>Faqat sun’iy ma’lumotlardan foydalaning. Haqiqiy telefon, şaxsiy hujjat yoki bank rekvizitini kiritmang. Sinov arizalari jarayonni tekşiriş uçun saqlanadi. A’zolik ma’lumoti yiğilmaydi.</p><p>Körgazma rejimida ma’lumot şu brauzerda saqlanadi. Mahalliy server işga tuşirilsa, uning sinov bazasida saqlanadi. Vercel sinovida anonim ariza kodi, kurs, hudud, yönaliş, murojaat mavzusi va tasodifiy identifikator saqlanadi. Şaxsiy hujjatlar serverga uzatilmaydi. Brauzer ma’lumotlarini tozalaş serverdagi yozuvlarni öçirmaydi.</p><p>Rasmiy saqlaş muddati va operator tasdiqlanmagan. Rozilikni qaytariş böyiça <a href="#/contact">murojaat şakli</a> mavjud.</p>'),true)
+if(k==='privacy')return page(pages[k],panel('<h3>Loyiha · 24.12.2026</h3><p>Saqlanadigan ma’lumotlar: telefon raqami, ism-familiya, ta’lim va yutuqlar, yuklangan PDF fayllar, esse va test javoblari, murojaatlar. Ular faqat tanlovni ötkaziş uçun işlatiladi. A’zolik ma’lumoti yiğilmaydi.</p><p>Şaxsiy ma’lumotlar bazada va fayl omborida şifrlangan holda, Germaniyadagi (Frankfurt) serverlarda saqlanadi. Ularni faqat ruxsati bor xodimlar köradi va har bir oçiş jurnalga yoziladi. Ekspertlar esseni ism-familiyasiz baholaydi.</p><p>Kiriş kodini yuboriş uçun telefon raqamingiz Telegram Gateway xizmatiga uzatiladi.</p><p>Natijalarda faqat ariza kodi va ball e’lon qilinadi.</p><p>Rasmiy saqlaş muddati va operator hali tasdiqlanmagan. Rozilikni qaytariş böyiça <a href="#/contact">murojaat yuboring</a>.</p>'),true)
 if(k==='faq') {page(pages[k],'<label>Savol izlaş<input type="search" id="q" placeholder="Masalan, loyiha"></label><div id="answers">'+faq()+'</div>',true);$('#q').oninput=e=>$('#answers').innerHTML=faq(qa.filter(x=>x.join(' ').toLowerCase().includes(uzText(e.target.value.toLowerCase()))))||info('Savol topilmadi. <a href="#/contact">Boğlaniş</a>');return}
 return portal(k,arg,v)}
 async function route(){
@@ -73,6 +72,6 @@ if(pending?.then){
 }
 if(!Motion.current(v))return
 Motion.prepare()
-if(cloud)updateCounts()}
+applySeason();updateCounts()}
 window.onhashchange=route
 document.addEventListener('click',e=>{if(e.target.closest('a'))$('nav').classList.remove('open')})
