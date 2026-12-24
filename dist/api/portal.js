@@ -1,6 +1,6 @@
 // Applicant API. Every path under /api/v1/ is rewritten here with ?path=.
 import {randomInt,randomBytes} from 'node:crypto'
-import {id,digest,eq,check,val,one,seal,open,tx,limit,audit,storeFile,loadFile,readDoc,accepting,quota,demoTopics,closeAttempt,expire,clientIp,fail,sendPdf} from './_lib/core.js'
+import {id,digest,studentPassword,emailUid,emailValue,eq,check,val,one,seal,open,tx,limit,audit,storeFile,loadFile,readDoc,accepting,quota,demoTopics,closeAttempt,expire,clientIp,fail,sendPdf} from './_lib/core.js'
 import {sendCode} from './_lib/telegram.js'
 
 const COOKIE='__Host-stud',DAY=86400000,MAX_FILE=4*1024*1024
@@ -12,17 +12,52 @@ const demo=p=>/^\+99800\d{7}$/.test(p)
 async function session(q,req){
  const t=req.cookies?.[COOKIE]
  if(!t)return null
- const [s]=await q('SELECT s.uid,a.phone FROM sessions s JOIN applicants a USING(uid) WHERE token=$1 AND expires>$2',[digest(t),Date.now()])
+ const [s]=await q('SELECT s.uid,a.profile FROM sessions s JOIN applicants a USING(uid) WHERE token=$1 AND expires>$2',[digest(t),Date.now()])
  return s||null
 }
 async function need(q,req){const s=await session(q,req);check(s,'Qayta kiring',401);return s.uid}
 
+async function openSession(q,uid){
+ const now=Date.now(),t=randomBytes(32).toString('hex')
+ await q('DELETE FROM sessions WHERE uid=$1 AND token NOT IN (SELECT token FROM sessions WHERE uid=$1 ORDER BY expires DESC LIMIT 4) OR expires<$2',[uid,now])
+ await q('INSERT INTO sessions VALUES($1,$2,$3)',[digest(t),uid,now+DAY/2])
+ return t
+}
+const setCookie=(res,t)=>res.setHeader('Set-Cookie',`${COOKIE}=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${DAY/2000}`)
+const newPassword=p=>{check(typeof p==='string'&&p.length>=8&&p.length<=128,'Parol kamida 8 belgi bo‘lsin',422);return p}
+async function register(req,res){
+ const d=req.body,email=emailValue(d.email),phone=String(d.phone||'').replace(/[\s()-]/g,'')
+ const profile={email,phone,surname:val(d.surname,100,2),name:val(d.name,100,2)}
+ check(/^\+998\d{9}$/.test(phone),'Raqamni +998 bilan to‘liq kiriting',422)
+ check(d.consent==='on','Shaxsiy ma’lumotlarga ishlov berishga rozilik kerak',422)
+ newPassword(d.password)
+ await limit('register-ip:'+clientIp(req),30,3600000)
+ const uid=emailUid(email),salt=id(),password=await studentPassword(d.password,salt)
+ const t=await tx(async q=>{
+  check(accepting((await readDoc(q)).config),'Ro‘yxatdan o‘tish hozir yopiq',409)
+  check(await q.n('INSERT INTO applicants VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING',[uid,seal(profile),Date.now(),salt,password]),'Bu e-pochta ro‘yxatdan o‘tgan. Kirish sahifasidan foydalaning',409)
+  return openSession(q,uid)
+ })
+ setCookie(res,t)
+ return {}
+}
+async function login(req,res){
+ const email=emailValue(req.body.email),uid=emailUid(email)
+ check(typeof req.body.password==='string'&&req.body.password.length<=128,'Parolni kiriting',422)
+ await limit('login-ip:'+clientIp(req),100,600000)
+ await limit('login:'+uid,10,600000)
+ const [a]=await tx(q=>q('SELECT salt,password FROM applicants WHERE uid=$1',[uid]))
+ const given=await studentPassword(req.body.password,a?.salt||'none')
+ check(a?.password&&eq(given,a.password),'E-pochta yoki parol xato',401)
+ setCookie(res,await tx(q=>openSession(q,uid)))
+ return {}
+}
 async function sendOtp(req){
  const phone=String(req.body.phone||'').replace(/[\s()-]/g,''),now=Date.now()
  check(/^\+998\d{9}$/.test(phone),'Raqamni +998 bilan to‘liq kiriting',422)
  const config=(await tx(q=>readDoc(q))).config,test=demo(phone),token=process.env.TELEGRAM_GATEWAY_TOKEN
  check(!test||!config.official,'Sinov raqamlari yopilgan',422)
- check(test||token,'Telegram orqali kod yuborish hali ulanmagan',503)
+ check(token,'Telegram orqali kod yuborish hali ulanmagan',503)
  await limit('otp-ip:'+clientIp(req),30,600000)
  const uid=digest('phone:'+phone)
  if(!test){await limit('otp-day:'+uid,6,DAY);await limit('otp-all',Number(process.env.OTP_DAILY_LIMIT)||2000,DAY)}
@@ -45,14 +80,11 @@ async function verify(req,res){
   // Returned, not thrown: the used try has to be committed.
   if(!eq(o.digest,digest(uid+String(req.body.code||'')))){await q('UPDATE otp SET tries=tries-1 WHERE uid=$1',[uid]);return {left:o.tries-1}}
   await q('DELETE FROM otp WHERE uid=$1',[uid])
-  await q('INSERT INTO applicants VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[uid,seal(phone),now])
-  await q('DELETE FROM sessions WHERE uid=$1 OR expires<$2',[uid,now])
-  const t=randomBytes(32).toString('hex')
-  await q('INSERT INTO sessions VALUES($1,$2,$3)',[digest(t),uid,now+DAY/2])
-  return {t}
+  await q('INSERT INTO applicants(uid,profile,created) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[uid,seal({phone}),now])
+  return {t:await openSession(q,uid)}
  })
  check(out.t,'Kod xato. Qolgan urinishlar — '+out.left,401)
- res.setHeader('Set-Cookie',`${COOKIE}=${out.t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${DAY/2000}`)
+ setCookie(res,out.t)
  return {}
 }
 async function record(q,uid){
@@ -202,7 +234,7 @@ async function appeal(q,req){
 }
 const get={
  config:async q=>{const c=(await readDoc(q)).config;return {official:!!c.official,accept:accepting(c),deadline:c.deadline,exam:c.exam!==false,telegram:!!process.env.TELEGRAM_GATEWAY_TOKEN}},
- me:async(q,req)=>{const s=await session(q,req);if(!s)return {};const p=open(s.phone);return {role:'student',phone:p.slice(0,6)+' *** ** '+p.slice(-2),...await record(q,s.uid)}},
+ me:async(q,req)=>{const s=await session(q,req);if(!s)return {};const p=open(s.profile);return {role:'student',profile:p,...await record(q,s.uid)}},
  results:async q=>(await q('SELECT code,score,r.time FROM results r JOIN apps USING(uid) WHERE confirmed IS NOT NULL ORDER BY score DESC,code')).map(x=>({code:x.code,score:Number(x.score),time:+x.time,round:'Hududiy'})),
 }
 const post={
@@ -233,6 +265,17 @@ export default async function handler(req,res){
   check(req.method==='POST'&&req.headers['x-portal']==='1'&&site==='same-origin')
   if(p==='file')return res.status(200).json(await upload(req))
   check(req.body&&typeof req.body==='object'&&!Buffer.isBuffer(req.body),'So‘rov xato',422)
+  if(p==='register')return res.status(200).json(await register(req,res))
+  if(p==='login')return res.status(200).json(await login(req,res))
+  if(p==='password'){
+   newPassword(req.body.password)
+   const uid=await tx(q=>need(q,req));await limit('password:'+uid,10,600000)
+   const [a]=await tx(q=>q('SELECT salt,password FROM applicants WHERE uid=$1',[uid]))
+   check(a.password&&eq(await studentPassword(String(req.body.current||'').slice(0,128),a.salt),a.password),'Joriy parol noto‘g‘ri',422)
+   const salt=id(),password=await studentPassword(req.body.password,salt)
+   await tx(async q=>{await q('UPDATE applicants SET salt=$2,password=$3 WHERE uid=$1',[uid,salt,password]);await q('DELETE FROM sessions WHERE uid=$1 AND token<>$2',[uid,digest(req.cookies[COOKIE])])})
+   return res.status(200).json({})
+  }
   if(p==='otp')return res.status(200).json(await sendOtp(req))
   if(p==='verify')return res.status(200).json(await verify(req,res))
   check(Object.hasOwn(post,p),'Topilmadi',404)

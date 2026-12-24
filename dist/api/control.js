@@ -1,6 +1,6 @@
 // Staff API: accounts, moderation, question bank, essay marks, results.
 import {scryptSync} from 'node:crypto'
-import {id,hash,eq,check,val,one,seal,open,tx,limit,audit,loadFile,removeFiles,readDoc,writeDoc,accepting,quota,grade,round2,expire,clientIp,fail,sendPdf} from './_lib/core.js'
+import {id,hash,studentPassword,emailUid,emailValue,eq,check,val,one,seal,open,tx,limit,audit,loadFile,removeFiles,readDoc,writeDoc,accepting,quota,grade,round2,expire,clientIp,fail,sendPdf} from './_lib/core.js'
 
 const pw=(p,s)=>scryptSync(val(p,128,12),s,64).toString('hex')
 export const rights=['applications','messages','news','reports','grading','results']
@@ -78,11 +78,11 @@ export async function run(q,doc,d,token='',now=Date.now()){
  // Work on applicants' records. These rows carry their own version checks.
  if(action==='detail'){
   check(can('applications'));const a=await row()
-  const [v]=await q('SELECT body FROM versions WHERE uid=$1 AND v=$2',[a.uid,a.version]),[p]=await q('SELECT phone FROM applicants WHERE uid=$1',[a.uid])
+  const [v]=await q('SELECT body FROM versions WHERE uid=$1 AND v=$2',[a.uid,a.version]),[p]=await q('SELECT profile FROM applicants WHERE uid=$1',[a.uid])
   const files=Object.fromEntries((await q('SELECT id,name FROM files WHERE uid=$1',[a.uid])).map(f=>[f.id,open(f.name)]))
   const body=open(v.body)
   await log('Ariza ochildi',a.code)
-  return {body:{id:a.id,phone:open(p.phone),data:body.data,publicName:!!body.consents.ok3,files,history:(await q('SELECT time,status,reason FROM events WHERE uid=$1 ORDER BY id',[a.uid])).map(h=>({time:+h.time,status:h.status,reason:open(h.reason)||''}))}}
+  return {body:{id:a.id,contact:open(p.profile),data:body.data,publicName:!!body.consents.ok3,files,history:(await q('SELECT time,status,reason FROM events WHERE uid=$1 ORDER BY id',[a.uid])).map(h=>({time:+h.time,status:h.status,reason:open(h.reason)||''}))}}
  }
  if(action==='essay'){
   check(can('grading'));const a=await row()
@@ -90,6 +90,12 @@ export async function run(q,doc,d,token='',now=Date.now()){
   const {text,topic}=open(x.body);return {body:{id:a.id,code:a.code,text,topic}}
  }
  const sqlActions={
+  // Email ownership is not verified, so only a Super Admin can hand out a new password.
+  async studentReset(){
+   check(root());const uid=emailUid(emailValue(d.email)),temp=id().slice(0,12),salt=id()
+   check(await q.n('UPDATE applicants SET salt=$2,password=$3 WHERE uid=$1',[uid,salt,await studentPassword(temp,salt)]),'Bunday talabgor topilmadi',404)
+   await q('DELETE FROM sessions WHERE uid=$1',[uid]);await log('Talabgor paroli tiklandi');return {temp}
+  },
   async moderate(){
    check(can('applications'));const a=await row()
    check(a.status==='Tekshiruvda'&&a.version===d.version,'Ariza o‘zgargan yoki qaror berilgan',409)
@@ -136,7 +142,7 @@ export async function run(q,doc,d,token='',now=Date.now()){
   },
   async clearQuestions(){check(root());await q('DELETE FROM questions WHERE section=$1',[Number(one(d.id,['0','1','2','3']))]);await log('Savollar o‘chirildi','Bo‘lim '+(Number(d.id)+1))},
  }
- if(Object.hasOwn(sqlActions,action)){await sqlActions[action]();return save(await view())}
+ if(Object.hasOwn(sqlActions,action)){const extra=await sqlActions[action]();return save({...await view(),...extra})}
 
  check(d.rev===doc.rev,'Ma’lumot o‘zgardi. Yangilang va qayta urinib ko‘ring.',409)
  let invite=''

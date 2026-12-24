@@ -12,7 +12,7 @@
       "destination": "/control.html"
     },
     {
-      "source": "/:page(about|competition|results|news|faq|contact|regulation|privacy|login|apply|cabinet|staff|expert|exam|receipt)",
+      "source": "/:page(about|competition|results|news|faq|contact|regulation|privacy|login|apply|cabinet|staff|expert|exam|receipt|register)",
       "destination": "/index.html"
     }
   ],

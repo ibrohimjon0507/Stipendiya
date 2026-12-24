@@ -1,5 +1,5 @@
 // Shared helpers: errors, validation, encryption, database, private files.
-import {randomBytes,createHash,createHmac,timingSafeEqual,createCipheriv,createDecipheriv} from 'node:crypto'
+import {randomBytes,scrypt,createHash,createHmac,timingSafeEqual,createCipheriv,createDecipheriv} from 'node:crypto'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import path from 'node:path'
 import pg from 'pg'
@@ -11,6 +11,9 @@ export function check(ok,msg='Ruxsat yo‘q',code=403){if(!ok)throw Object.assig
 export function val(x,n=100,min=1){check(typeof x==='string'&&x.trim().length>=min&&x.length<=n,'Maydonni tekshiring',422);return x.trim()}
 export function one(x,arr){check(arr.includes(x),'Noto‘g‘ri qiymat',422);return x}
 
+export const studentPassword=(p,salt)=>new Promise((ok,no)=>scrypt(String(p),salt,64,(e,k)=>e?no(e):ok(k.toString('hex'))))
+export const emailUid=e=>digest('email:'+e)
+export function emailValue(x){const e=val(x,120,5).toLowerCase();check(/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(e),'E-pochta xato',422);return e}
 const key=()=>hash(process.env.PORTAL_SECRET)
 export const digest=s=>createHmac('sha256',key()).update(String(s)).digest('hex')
 export function sealBytes(bytes){
@@ -31,7 +34,7 @@ CREATE TABLE IF NOT EXISTS kv(k text PRIMARY KEY,v bytea NOT NULL);
 CREATE TABLE IF NOT EXISTS limits(bucket text NOT NULL,ts bigint NOT NULL);
 CREATE INDEX IF NOT EXISTS limits_i ON limits(bucket,ts);
 CREATE TABLE IF NOT EXISTS otp(uid text PRIMARY KEY,digest text NOT NULL,created bigint NOT NULL,tries int NOT NULL);
-CREATE TABLE IF NOT EXISTS applicants(uid text PRIMARY KEY,phone bytea NOT NULL,created bigint NOT NULL);
+CREATE TABLE IF NOT EXISTS applicants(uid text PRIMARY KEY,profile bytea NOT NULL,created bigint NOT NULL,salt text,password text);
 CREATE TABLE IF NOT EXISTS sessions(token text PRIMARY KEY,uid text NOT NULL REFERENCES applicants,expires bigint NOT NULL);
 CREATE TABLE IF NOT EXISTS apps(uid text PRIMARY KEY REFERENCES applicants,id text UNIQUE NOT NULL,code text UNIQUE,number text UNIQUE,
  track text,course text,region int,status text,version int NOT NULL DEFAULT 0,reason bytea,draft bytea,submitted bigint);

@@ -59,24 +59,39 @@ const s=client(),phone='+998000000001'
 assert.deepEqual(await s.api('me'),{})
 await s.api('draft',{},401)
 await s.api('otp',{phone:'+79991234567'},422)
-await s.api('otp',{phone:'+998901234567'},503)
+await s.api('otp',{phone},503)
+process.env.TELEGRAM_GATEWAY_TOKEN='tg-test'
 const otp=await s.api('otp',{phone})
 await s.api('otp',{phone},429)
 assert.match((await s.api('verify',{phone,code:'000000'},401)).error,/4$/)
 await s.send('/api/v1/verify',{phone,code:otp.code},403,{'sec-fetch-site':'cross-site'})
 await s.api('verify',{phone,code:otp.code})
 await s.api('verify',{phone,code:otp.code},401)
-process.env.TELEGRAM_GATEWAY_TOKEN='tg-test'
 const real=client()
 assert.deepEqual(await real.api('otp',{phone:'+998 90 123-45-67'}),{telegram:true})
 assert.equal(sent[0].phone_number,'+998901234567')
 await real.api('verify',{phone:'+998901234567',code:sent[0].code})
-assert.equal((await real.api('me')).phone,'+99890 *** ** 67')
+assert.equal((await real.api('me')).profile.phone,'+998901234567')
 gatewayError='PHONE_NUMBER_NOT_FOUND';await real.api('otp',{phone:'+998901234568'},422)
 gatewayError='';await real.api('otp',{phone:'+998901234568'})
 const guess=client(),gp='+998000000009';await guess.api('otp',{phone:gp})
 for(let i=0;i<5;i++)await guess.api('verify',{phone:gp,code:'1'},401)
 assert.equal((await guess.api('verify',{phone:gp,code:'1'},401)).error,'Yangi kod oling')
+
+// Email registration: works from any device
+const em=client(),reg={email:'Talaba@Misol.uz',phone:'+998 90 111 22 33',surname:'Namuna',name:'Talaba',password:'parol-12345',consent:'on'}
+await em.api('register',{...reg,consent:undefined},422);await em.api('register',{...reg,password:'qisqa'},422);await em.api('register',{...reg,email:'xato'},422);await em.api('register',{...reg,phone:'123'},422)
+await em.api('register',reg)
+assert.equal((await em.api('me')).profile.email,'talaba@misol.uz')
+await client().api('register',reg,409)
+const other=client();await other.api('login',{email:'talaba@misol.uz',password:'boshqa-parol'},401);await other.api('login',{email:'yoq@misol.uz',password:'boshqa-parol'},401)
+await other.api('login',{email:reg.email,password:reg.password});assert.equal((await other.api('me')).profile.name,'Talaba');assert((await em.api('me')).role)
+await other.api('password',{current:'xato',password:'yangi-parol-1'},422);await other.api('password',{current:reg.password,password:'yangi-parol-1'})
+assert.deepEqual(await em.api('me'),{})
+await mod.staff('studentReset',{email:reg.email},403)
+const {temp}=await root.staff('studentReset',{email:reg.email})
+assert.deepEqual(await other.api('me'),{});await other.api('login',{email:reg.email,password:'yangi-parol-1'},401);await other.api('login',{email:reg.email,password:temp})
+assert(!JSON.stringify((await tx(q=>q('SELECT * FROM applicants'))).map(x=>({...x,profile:x.profile.toString('latin1')}))).includes('misol'))
 
 // Application with real files
 const upload=(c,kind,b,status=200)=>c.send('/api/v1/file?kind='+kind+'&name=Baholar.pdf',b,status)

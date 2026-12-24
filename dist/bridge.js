@@ -9,14 +9,14 @@ const publicInfo=()=>fetch('/api/control?action=public',{cache:'no-store'}).then
 $('footer').innerHTML=`<div class="wrap"><div class="footgrid">
  <section><a class="partyMark" href="#/" aria-label="Yangi Özbekiston partiyasi"></a><p>Stipendiya tanlovi</p></section>
  <section><h3>Stipendiya</h3>${links(['about','competition','regulation','news'])}</section>
- <section><h3>Talabgorlar</h3>${links(['apply','login','results','faq'])}</section>
+ <section><h3>Talabgorlar</h3>${links(['apply','register','login','results','faq'])}</section>
  <section><h3>Yordam</h3><p>Ariza yoki tanlov böyiça savolingiz bormi?</p><div id="emailLink"></div><a class="help" href="#/contact">${icon('edit')}Murojaat qiliş</a></section>
  </div><div class="footbase"><span>© ${new Date().getFullYear()} Yangi Özbekiston partiyasi</span><a href="#/privacy">Maxfiylik</a><a href="/admin">Xodimlar</a><button onclick="window.scrollTo({top:0,behavior:Motion.quiet.matches?'instant':'smooth'})">Yuqoriga <svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button></div></div>`
 
 // Season wording follows the Super Admin settings.
 let season={official:false,accept:false,deadline:''}
 function applySeason(){
- const s=season.official?(season.accept?'Qabul oçiq'+(season.deadline?' · '+new Date(season.deadline).toLocaleDateString('ru-RU',{timeZone:'Asia/Tashkent'})+' gaça':''):'Qabul yopiq'):'Qabul boşlanmagan · 2027-yil aprel (reja)'
+ const s=season.official?(season.accept?'Qabul oçiq'+(season.deadline?' · '+new Date(season.deadline).toLocaleDateString('ru-RU',{timeZone:'Asia/Tashkent'})+' gaça':''):'Qabul yopiq'):season.accept?'Röyxatdan ötiş oçiq · sinov davri':'Qabul boşlanmagan · 2027-yil aprel (reja)'
  document.querySelectorAll('[data-season=status]').forEach(el=>el.textContent=s)
  document.querySelectorAll('[data-season=apps]').forEach(el=>el.textContent=season.official?'Arizalar':'Sinov arizalari')
 }
