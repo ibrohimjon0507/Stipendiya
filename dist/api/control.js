@@ -161,17 +161,20 @@ export default async function handler(req,res){
  check(getMethod||req.method==='POST'&&req.headers['x-control']==='1'&&req.headers['sec-fetch-site']==='same-origin')
  const d=getMethod?{action:one(req.query.action||'public',['public','status','counts'])}:req.body
  check(d&&JSON.stringify(d).length<14000,'So‘rov juda katta',413)
- const {get,put}=await import('@vercel/blob')
+ const {get,put,head,BlobNotFoundError}=await import('@vercel/blob')
+ // The ETag for a conditional write has to come from head(); the one on a get() response is not accepted.
+ // Taken before the read, so a write in between makes the put fail instead of losing data.
+ const etag=getMethod?'':(await head(file).catch(e=>{if(e instanceof BlobNotFoundError)return null;throw e}))?.etag
  const b=await get(file,{access:'private',useCache:false})
- const etag=b?.blob?.etag
- check(!b||etag,'Versiya topilmadi',503)
+ check(getMethod||!b===!etag,'Ma’lumot o‘zgardi. Qayta urinib ko‘ring.',409)
  const db=b?open(Buffer.from(await new Response(b.stream).arrayBuffer())):initial()
  const out=run(db,d,req.cookies?.['__Host-stip']||'',req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'local')
  if(out.dirty)await put(file,seal(db),{access:'private',addRandomSuffix:false,contentType:'application/octet-stream',allowOverwrite:!!etag,...(etag?{ifMatch:etag}:{})})
  if(out.cookie!==undefined)res.setHeader('Set-Cookie','__Host-stip='+out.cookie+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+(out.cookie?14400:0))
  return res.status(out.status||200).json(out.body)
  }catch(e){
- if(!e.codeHTTP)console.error(e.name)
- return res.status(e.codeHTTP||(/Precondition/.test(e.name)?409:503)).json({error:e.codeHTTP?e.message:'Xizmat vaqtincha ishlamayapti. Sahifani yangilang.'})
+ const conflict=e.constructor?.name==='BlobPreconditionFailedError'||/Precondition|ETag mismatch/i.test(e.message)
+ if(!e.codeHTTP)console.error(e.constructor?.name,e.message)
+ return res.status(e.codeHTTP||(conflict?409:503)).json({error:e.codeHTTP?e.message:conflict?'Ma’lumot o‘zgardi. Qayta urinib ko‘ring.':'Xizmat vaqtincha ishlamayapti. Sahifani yangilang.'})
  }
 }
